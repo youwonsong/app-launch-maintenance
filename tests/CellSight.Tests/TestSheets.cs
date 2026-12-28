@@ -24,3 +24,16 @@ internal static class TestSheets
         return new GrayImage(width, height, pixels);
     }
 }
+
+internal static class Until
+{
+    public static async Task True(Func<bool> condition, int seconds = 20)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(seconds);
+        while (!condition())
+        {
+            Assert.True(DateTime.UtcNow < deadline, "Nothing happened in time.");
+            await Task.Delay(20);
+        }
+    }
+}

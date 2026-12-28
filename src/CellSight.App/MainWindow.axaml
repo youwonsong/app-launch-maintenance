@@ -79,6 +79,10 @@
           <app:AnalysisPage DataContext="{Binding SelectedAnalysis}" />
         </DockPanel>
       </TabItem>
+
+      <TabItem Header="Webcam">
+        <app:WebcamPage DataContext="{Binding Webcam}" />
+      </TabItem>
     </TabControl>
   </Panel>
 </Window>

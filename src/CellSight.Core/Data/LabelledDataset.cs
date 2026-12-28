@@ -12,6 +12,11 @@ public static class LabelledDataset
 {
     private const string Header = "file,label,coating_width_mm";
 
+    public static void SaveLabels(string folder, IEnumerable<LabelledImage> items) =>
+        File.WriteAllLines(Path.Combine(folder, "labels.csv"), items
+            .Select(i => string.Create(CultureInfo.InvariantCulture, $"{i.FileName},{i.Label},{i.CoatingWidthMm}"))
+            .Prepend(Header));
+
     public static IReadOnlyList<LabelledImage> Load(string folder)
     {
         var csv = Path.Combine(folder, "labels.csv");

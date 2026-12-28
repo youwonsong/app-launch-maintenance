@@ -25,11 +25,16 @@ public static class TestAppBuilder
 public sealed class AppTests : IDisposable
 {
     private readonly ResultStore _store = new(":memory:");
+    private readonly string _photos = Directory.CreateTempSubdirectory("cellsight").FullName;
 
-    public void Dispose() => _store.Dispose();
+    public void Dispose()
+    {
+        _store.Dispose();
+        Directory.Delete(_photos, recursive: true);
+    }
 
     private Task<MainViewModel> Create() =>
-        MainViewModel.CreateAsync(TestSheets.Assets, _store, TestSheets.Silent, new Random(3));
+        MainViewModel.CreateAsync(TestSheets.Assets, _photos, _store, TestSheets.Silent, new Random(3));
 
     [Fact]
     public async Task Moving_the_threshold_changes_the_decision_without_a_new_inspection()
@@ -100,12 +105,12 @@ public sealed class AppTests : IDisposable
 
         await main.ToggleLineCommand.ExecuteAsync(null);
         if (pictures is { Length: > 0 })
-            await Until(() => main.Stations[0].Rates.Count >= 4, seconds: 90);
+            await Until.True(() => main.Stations[0].Rates.Count >= 4, seconds: 90);
         else
-            await Until(() => _store.Count("Coater", Verdict.Pass) > 3 && _store.Count("Roll press", Verdict.Pass) > 3);
+            await Until.True(() => _store.Count("Coater", Verdict.Pass) > 3 && _store.Count("Roll press", Verdict.Pass) > 3);
 
         main.Stations[1].DimLight = true;
-        await Until(() => main.Stations[1].AlarmText.Contains("light level"));
+        await Until.True(() => main.Stations[1].AlarmText.Contains("light level"));
         Assert.True(_store.Count("Roll press", Verdict.CheckCamera) >= 3);
         Assert.Empty(main.LineError);
         Keep("line.png");
@@ -116,6 +121,8 @@ public sealed class AppTests : IDisposable
         tabs.SelectedIndex = 1;
         main.Analyses[0].SelectedSample = main.Analyses[0].Samples.First(s => s.Truth == "scratch");
         Keep("threshold.png");
+        tabs.SelectedIndex = 2;
+        Keep("webcam.png");
         window.Close();
 
         void Keep(string file)
@@ -124,16 +131,6 @@ public sealed class AppTests : IDisposable
             Assert.NotNull(frame);
             if (pictures is { Length: > 0 })
                 frame.Save(Path.Combine(pictures, file), PngBitmapEncoderOptions.Default);
-        }
-    }
-
-    private static async Task Until(Func<bool> condition, int seconds = 20)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(seconds);
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < deadline, "Nothing happened in time.");
-            await Task.Delay(20);
         }
     }
 }

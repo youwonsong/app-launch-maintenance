@@ -1,0 +1,59 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CellSight.Presentation"
+             xmlns:c="using:CellSight.App.Controls"
+             x:Class="CellSight.App.WebcamPage"
+             x:DataType="vm:WebcamViewModel">
+  <Grid ColumnDefinitions="*,340" ColumnSpacing="16" Margin="0,8,0,0">
+
+    <Border Classes="card">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,12">
+          <TextBlock Classes="decision" Classes.rejected="{Binding IsRejected}" Classes.camera="{Binding NeedsCameraCheck}"
+                     Text="{Binding VerdictText}" />
+          <TextBlock Classes="muted" Text="{Binding DetailText}" />
+        </StackPanel>
+        <c:SheetView Image="{Binding Latest.Image}" Map="{Binding Latest.Judgement.Analysis.Map}" Findings="{Binding Findings}"
+                     Threshold="{Binding Latest.Threshold}" ShowHeatMap="True" ClipToBounds="True"
+                     RenderOptions.BitmapInterpolationMode="HighQuality" />
+      </DockPanel>
+    </Border>
+
+    <Border Classes="card" Grid.Column="1">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="title" Text="1. Camera" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Text="Number" VerticalAlignment="Center" />
+          <ComboBox ItemsSource="{Binding CameraNumbers}" SelectedItem="{Binding CameraNumber}" IsEnabled="{Binding !IsRunning}" />
+          <Button Command="{Binding ToggleCameraCommand}">
+            <Panel>
+              <TextBlock Text="Start" IsVisible="{Binding !IsRunning}" />
+              <TextBlock Text="Stop" IsVisible="{Binding IsRunning}" />
+            </Panel>
+          </Button>
+        </StackPanel>
+        <TextBlock Classes="muted" Text="Fill the whole picture with the sheet and wait until it is sharp. Then lock, before saving photos. Each sheet is inspected when it lies still." />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Lock light and focus" Command="{Binding LockCommand}" />
+          <Button Content="Inspect now" Command="{Binding InspectNowCommand}" />
+        </StackPanel>
+        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
+
+        <TextBlock Classes="title" Margin="0,12,0,0" Text="2. Save photos" />
+        <TextBlock Classes="muted" Text="Move or change the sheet before every photo." />
+        <CheckBox Content="Use for testing, not for teaching" IsChecked="{Binding SaveAsTest}" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Save as good" Command="{Binding SaveGoodCommand}" />
+          <Button Content="Save as defective" Command="{Binding SaveDefectCommand}" />
+        </StackPanel>
+        <Button Content="Remove last photo" Command="{Binding RemoveLastCommand}" />
+
+        <TextBlock Classes="title" Margin="0,12,0,0" Text="3. Result" />
+        <TextBlock Text="Teaching photos, which set the threshold" FontWeight="SemiBold" />
+        <TextBlock Text="{Binding TeachingText}" />
+        <TextBlock Text="Test photos, the number to trust" FontWeight="SemiBold" Margin="0,8,0,0" />
+        <TextBlock Text="{Binding TestText}" />
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

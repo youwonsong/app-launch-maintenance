@@ -22,7 +22,20 @@ public sealed class GrayImage
         using var mat = Cv2.ImDecode(File.ReadAllBytes(path), ImreadModes.Grayscale);
         if (mat.Empty())
             throw new InvalidDataException($"'{path}' is not an image that OpenCV can read.");
+        return FromMat(mat);
+    }
+
+    /// <param name="mat">8-bit, one channel.</param>
+    public static GrayImage FromMat(Mat mat)
+    {
         mat.GetArray(out byte[] pixels);
         return new GrayImage(mat.Cols, mat.Rows, pixels);
+    }
+
+    public void SavePng(string path)
+    {
+        using var mat = Mat.FromPixelData(Height, Width, MatType.CV_8UC1, Pixels);
+        Cv2.ImEncode(".png", mat, out var bytes);
+        File.WriteAllBytes(path, bytes);
     }
 }

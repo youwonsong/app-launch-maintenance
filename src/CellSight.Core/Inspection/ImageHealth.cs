@@ -6,6 +6,12 @@ public sealed record HealthLimits
     /// <summary>Grey level of the foil, or of the coating when no foil is in view.</summary>
     public double ReferenceLevel { get; init; } = 188;
     public double LevelTolerance { get; init; } = 0.12;
+
+    /// <summary>
+    /// For pictures without foil: also flag a picture that is too bright. Only useful when the level was
+    /// measured on this very camera and light. It then notices that the sheet is missing, too.
+    /// </summary>
+    public bool FlagTooBright { get; init; }
     public bool HasFoilEdges { get; init; } = true;
     public double MaximumShading { get; init; } = 0.15;
     public double MaximumEdgeBlurPixels { get; init; } = 1.05;
@@ -76,7 +82,7 @@ public static class ImageHealthCheck
     }
 
     /// <summary>
-    /// Without foil only two faults are certain: too dark, and so bright that nothing is visible. A picture
+    /// Without foil two faults are always certain: too dark, and so bright that nothing is visible. A picture
     /// that is partly white may simply show peeled coating. Focus and shading stay unmeasured (NaN).
     /// </summary>
     private static ImageHealth MeasureCoatingOnly(GrayImage image, HealthLimits limits)
@@ -85,6 +91,7 @@ public static class ImageHealthCheck
         var white = image.Pixels.Count(p => p >= WhiteLevel) / (double)image.Pixels.Length;
         string[] problems =
             light < 1 - limits.LevelTolerance ? [$"light level {1 - light:P0} too low"]
+            : limits.FlagTooBright && light > 1 + limits.LevelTolerance ? [$"light level {light - 1:P0} too high, or no sheet in view"]
             : white > MaximumWhiteShare ? [$"overexposed ({white:P0} white)"]
             : [];
         return new ImageHealth(light, double.NaN, double.NaN, double.NaN, problems);

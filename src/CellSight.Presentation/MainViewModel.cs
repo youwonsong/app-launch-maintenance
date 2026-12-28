@@ -22,7 +22,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _stop;
     private Task _running = Task.CompletedTask;
 
-    private MainViewModel(ILogger log) => _log = log;
+    private MainViewModel(WebcamViewModel webcam, ILogger log) => (Webcam, _log) = (webcam, log);
+
+    public WebcamViewModel Webcam { get; }
 
     public List<StationViewModel> Stations { get; } = [];
     public List<AnalysisViewModel> Analyses { get; } = [];
@@ -32,9 +34,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _lineError = "";
 
     /// <param name="assets">Holds models/ and data/, laid out as in the repository.</param>
-    public static async Task<MainViewModel> CreateAsync(string assets, ResultStore store, ILogger log, Random random)
+    /// <param name="webcamPhotos">Folder for the user's own photos. Created when it is missing.</param>
+    public static async Task<MainViewModel> CreateAsync(
+        string assets, string webcamPhotos, ResultStore store, ILogger log, Random random)
     {
-        var main = new MainViewModel(log);
+        var photos = await Task.Run(() => new TaughtPhotos(webcamPhotos));
+        var main = new MainViewModel(new WebcamViewModel(photos, number => new Webcam(number), log), log);
         for (var i = 0; i < Recipe.All.Count; i++)
         {
             var (recipe, station) = (Recipe.All[i], i);
@@ -132,6 +137,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _stop?.Cancel();
+        Webcam.Dispose();
         foreach (var network in _networks)
             network.Dispose();
     }

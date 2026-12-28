@@ -36,7 +36,8 @@ public sealed class App : Application
             {
                 try
                 {
-                    window.DataContext = await MainViewModel.CreateAsync(assets, store, log, new Random());
+                    window.DataContext = await MainViewModel.CreateAsync(
+                        assets, Path.Combine(folder, "webcam"), store, log, new Random());
                 }
                 catch (Exception e)
                 {

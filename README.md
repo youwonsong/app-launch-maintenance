@@ -8,7 +8,7 @@ PLC handshake, reject gate, records and alarms.
 ![The running line: three stations with their latest sheet, gate, counters and reject-rate chart](docs/line.png)
 
 C# / .NET 10, Avalonia (MVVM), OpenCV, PyTorch → ONNX Runtime, Modbus TCP, SQLite, structured JSON logs.
-The cameras and the PLC are virtual, so it runs without any hardware.
+The line's cameras and PLC are virtual, so it runs without any hardware. A USB webcam can be added.
 
 ## What happens to one sheet
 
@@ -65,6 +65,13 @@ validation set to let through at most 1% of defects, then frozen and measured on
 - **High overkill hides real trouble.** The photo station is expected to reject 32% on a good day, so its
   control limit sits at 52%. The coater's is 15%, which catches a much smaller rise in defects.
 
+## Try it with a webcam
+
+The *Webcam* page inspects real sheets, such as black paper with pinholes and scratches. The camera runs all
+the time. When a sheet lies still it is judged once, and the result stays until something moves. Photos you
+save as good or defective set the threshold; separate test photos measure it.
+Step by step, in Korean and English: [`docs/webcam.md`](docs/webcam.md).
+
 ## Run it
 
 Needs the [.NET 10 SDK](https://dotnet.microsoft.com/download). Models and sample pictures are in the
@@ -119,7 +126,8 @@ Decisions worth knowing:
   sheets after the camera, so a verdict without a number could divert the wrong sheet.
 - **Inspectors return scores, not verdicts.** The threshold is applied afterwards, so moving the slider
   needs no new inspection. A HALCON-based inspector would be one more `IInspector`.
-- **Hardware sits behind small interfaces.** A real camera is one more `ICamera`. A real PLC needs its
+- **Hardware sits behind small interfaces.** [`Webcam.cs`](src/CellSight.Core/Line/Webcam.cs) is the real
+  `ICamera`; an industrial camera would be one more. A real PLC needs its
   address and the same registers as [`PlcLink.cs`](src/CellSight.Core/Line/PlcLink.cs).
 - **Python and C# pre-process images separately**, a common source of silent errors. A test compares
   their scores.
@@ -131,6 +139,8 @@ Decisions worth knowing:
 - **The photos come from a benchtop coater**, not from production. Nearly every photo has a defect, so good
   samples are quarters of photos without a marked pixel, and some of those hold unmarked specks.
 - **Close-up photos show no foil**, so that station can only notice missing light, not poor focus.
+- **The webcam page was tested with a video file and simulated pictures**, not yet with a real webcam. It uses
+  the OpenCV rules only, cannot measure focus, and is not connected to the PLC and the reject gate.
 - The virtual line replays sample pictures in random order. Its speed says nothing about a real camera.
 
 Photos: Sampath et al., *A Defect Dataset for Electrode Coating Manufacturing*,
