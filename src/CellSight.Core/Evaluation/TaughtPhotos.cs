@@ -84,8 +84,12 @@ public sealed class TaughtPhotos
             Teaching = null;
             return;
         }
+        // With few photos the next defect may well be fainter than the faintest one taught. So when there
+        // is a gap between good and defective, the threshold goes in the middle of it.
+        var catchesDefects = Curve(false).ForEscapeRate(TargetEscapeRate).Threshold;
+        var worstGood = _photos[false].Where(p => !IsDefective(p)).Max(p => p.Score);
         Teaching = new Teaching(
-            Curve(false).ForEscapeRate(TargetEscapeRate).Threshold,
+            Math.Min(catchesDefects, (catchesDefects + worstGood) / 2),
             new HealthLimits
             {
                 HasFoilEdges = false,

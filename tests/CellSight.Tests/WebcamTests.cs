@@ -50,6 +50,16 @@ public sealed class WebcamTests : IDisposable
     }
 
     [Fact]
+    public void A_defect_fainter_than_the_taught_ones_is_still_rejected()
+    {
+        var photos = Taught();
+        var faint = Paper(600, hole: true);
+        var softened = Array.ConvertAll(faint.Pixels, p => p > 100 ? (byte)(p - 30) : p);
+        var score = photos.Inspector.Analyze(new GrayImage(faint.Width, faint.Height, softened)).Score;
+        Assert.True(score >= photos.Teaching!.Threshold);
+    }
+
+    [Fact]
     public void Photos_are_still_there_after_a_restart()
     {
         var before = Taught();

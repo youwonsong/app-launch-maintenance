@@ -42,8 +42,8 @@ Put a sheet down and take your hand away: it is inspected once, and the result s
 
 ## 알아둘 점 / Good to know
 
-- 기준값은 가르친 불량을 모두 잡는 가장 높은 값이에요. 불량 사진이 100장 이상이면 1%까지는 놓칠 수 있게 정해요.
-  The threshold is the highest one that still catches every defect you taught. From 100 defective photos on, it may miss 1% of them.
+- 기준값은 정상 중 가장 높은 점수와 불량 중 가장 낮은 점수의 한가운데예요. 두 점수가 겹치면 불량을 잡는 쪽을 택해서 과검이 늘어요.
+  The threshold lies halfway between the highest good score and the lowest defective score. If the two overlap, catching defects wins and overkill goes up.
 - 초점이 흐려진 것은 아직 알아채지 못해요. 화면을 직접 보고 확인하세요.
   It does not notice poor focus yet. Check the picture yourself.
 - 사진은 내 PC의 `%LocalAppData%\CellSight\webcam`에만 저장되고, 인터넷으로 보내지 않아요.
