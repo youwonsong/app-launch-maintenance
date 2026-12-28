@@ -154,7 +154,9 @@ public sealed class WebcamTests : IDisposable
         await Until.True(() => page.Status.StartsWith("Light is locked"));
 
         camera.Hole = true;
-        await Until.True(() => page.IsRejected && page.Findings.Count == 1);
+        await Until.True(() => page.IsRejected);
+        // The line filter may add specks around the hole, so only the worst finding is certain to be the hole.
+        Assert.InRange(page.Findings[0].Area, 16, 40);
 
         camera.Broken = true;
         await Until.True(() => !page.IsRunning);
