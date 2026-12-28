@@ -1,0 +1,32 @@
+[
+  {
+    "File": "samples_0000.png",
+    "FirstPixel": 1.306666612625122,
+    "Score": 0.00014835927868261933
+  },
+  {
+    "File": "samples_0001.png",
+    "FirstPixel": 1.2999999523162842,
+    "Score": 0.0006077488069422543
+  },
+  {
+    "File": "samples_0002.png",
+    "FirstPixel": 1.6285715103149414,
+    "Score": 0.9999997615814209
+  },
+  {
+    "File": "samples_0003.png",
+    "FirstPixel": 1.3714284896850586,
+    "Score": 0.9998160600662231
+  },
+  {
+    "File": "samples_0004.png",
+    "FirstPixel": 1.75,
+    "Score": 0.8819165229797363
+  },
+  {
+    "File": "samples_0005.png",
+    "FirstPixel": 1.2916667461395264,
+    "Score": 0.0036934183444827795
+  }
+]

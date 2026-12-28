@@ -1,0 +1,12 @@
+bin/
+obj/
+.vs/
+.idea/
+__pycache__/
+.pytest_cache/
+.venv/
+logs/
+results.db
+/data/validation/
+/data/test/
+/data/test_shifted/

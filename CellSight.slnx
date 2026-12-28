@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CellSight.App/CellSight.App.csproj" />
+    <Project Path="src/CellSight.Cli/CellSight.Cli.csproj" />
+    <Project Path="src/CellSight.Core/CellSight.Core.csproj" />
+    <Project Path="src/CellSight.Presentation/CellSight.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CellSight.Tests/CellSight.Tests.csproj" />
+  </Folder>
+</Solution>
