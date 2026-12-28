@@ -6,6 +6,8 @@ namespace CellSight.Tests;
 internal static class TestSheets
 {
     public static string Assets => Path.Combine(AppContext.BaseDirectory, "assets");
+    public static string CoaterModel => Path.Combine(Assets, "models", "coater.onnx");
+    public static string CoaterSamples => Path.Combine(Assets, "data", "coater", "samples");
     public static readonly ILogger Silent = new LoggerConfiguration().CreateLogger();
 
     /// <summary>A flat sheet: foil at 190, coating at 70, edges at the given sub-pixel rows.</summary>

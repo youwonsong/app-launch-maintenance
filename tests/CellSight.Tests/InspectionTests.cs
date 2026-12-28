@@ -101,18 +101,34 @@ public class InspectionTests
     public void A_missing_sheet_is_a_camera_problem() =>
         Assert.False(ImageHealthCheck.Measure(new GrayImage(384, 256, new byte[384 * 256])).IsTrustworthy);
 
+    [Fact]
+    public void A_white_photo_is_a_camera_problem_but_a_half_white_one_may_be_a_defect()
+    {
+        var limits = new HealthLimits { HasFoilEdges = false, ReferenceLevel = 135 };
+        Assert.Contains("overexposed", Assert.Single(ImageHealthCheck.Measure(Photo(whiteRows: 240), limits).Problems));
+        Assert.True(ImageHealthCheck.Measure(Photo(whiteRows: 100), limits).IsTrustworthy);
+
+        static GrayImage Photo(int whiteRows)
+        {
+            var pixels = new byte[320 * 240];
+            Array.Fill(pixels, (byte)135);
+            Array.Fill(pixels, (byte)255, 0, whiteRows * 320);
+            return new GrayImage(320, 240, pixels);
+        }
+    }
+
     private sealed record ParityCase(string File, double FirstPixel, double Score);
 
     [Fact]
     public void Network_gives_the_same_scores_as_the_Python_code()
     {
-        using var network = new OnnxInspector(Path.Combine(TestSheets.Assets, "defectnet.onnx"));
+        using var network = new OnnxInspector(TestSheets.CoaterModel);
         var cases = JsonSerializer.Deserialize<ParityCase[]>(
             File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "parity.json")))!;
         Assert.NotEmpty(cases);
         foreach (var expected in cases)
         {
-            var image = GrayImage.Load(Path.Combine(TestSheets.Assets, "samples", "images", expected.File));
+            var image = GrayImage.Load(Path.Combine(TestSheets.CoaterSamples, "images", expected.File));
             Assert.Equal(expected.FirstPixel, OnnxInspector.Normalize(image)[0], 1e-6);
             Assert.Equal(expected.Score, network.Analyze(image).Score, 1e-3);
         }
@@ -121,17 +137,17 @@ public class InspectionTests
     [Fact]
     public void Network_rejects_an_unexpected_image_size()
     {
-        using var network = new OnnxInspector(Path.Combine(TestSheets.Assets, "defectnet.onnx"));
+        using var network = new OnnxInspector(TestSheets.CoaterModel);
         Assert.Throws<InspectionException>(() => network.Analyze(new GrayImage(8, 8, new byte[64])));
     }
 
     [Fact]
     public void Measured_widths_match_the_labels_of_the_samples()
     {
-        foreach (var item in LabelledDataset.Load(Path.Combine(TestSheets.Assets, "samples")))
+        foreach (var item in LabelledDataset.Load(TestSheets.CoaterSamples))
         {
             var width = CoatingLocator.Locate(GrayImage.Load(item.Path)).Width;
-            Assert.Equal(item.CoatingWidthMm, width.Millimetres(0.05), 0.02);
+            Assert.Equal(item.CoatingWidthMm!.Value, width.Millimetres(0.05), 0.02);
         }
     }
 }

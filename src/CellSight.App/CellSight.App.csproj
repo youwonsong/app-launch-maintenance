@@ -11,8 +11,7 @@
     <ProjectReference Include="..\CellSight.Presentation\CellSight.Presentation.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Content Include="..\..\models\defectnet.onnx" Link="assets\defectnet.onnx" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\models\evaluation.json" Link="assets\evaluation.json" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\data\samples\**" LinkBase="assets\samples" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\models\*" LinkBase="assets\models" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\data\*\samples\**" Link="assets\data\$([System.IO.Path]::GetRelativePath('$(MSBuildProjectDirectory)\..\..\data', '%(FullPath)'))" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

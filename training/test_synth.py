@@ -2,13 +2,15 @@ import numpy as np
 import pytest
 
 from model import normalize
-from synth import DEFECTS, generate
+from synth import PROCESSES, generate
+
+CASES = [(process, label) for process in PROCESSES.values() for label in process.defects]
 
 
-@pytest.mark.parametrize("label", DEFECTS)
-def test_every_defect_is_marked(label):
+@pytest.mark.parametrize("process, label", CASES)
+def test_every_defect_is_marked(process, label):
     rng = np.random.default_rng(0)
-    assert all(generate(rng, label).mask.any() for _ in range(50))
+    assert all(generate(rng, label, process=process).mask.any() for _ in range(50))
 
 
 def test_good_sheet_has_empty_mask():

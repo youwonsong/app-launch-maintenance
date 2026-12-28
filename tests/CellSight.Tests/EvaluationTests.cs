@@ -1,6 +1,7 @@
 using CellSight.Core;
 using CellSight.Core.Data;
 using CellSight.Core.Evaluation;
+using CellSight.Core.Line;
 using CellSight.Core.Monitoring;
 
 namespace CellSight.Tests;
@@ -67,11 +68,12 @@ public class EvaluationTests
             var path = Path.Combine(folder.FullName, "results.db");
             using (var store = new ResultStore(path))
             {
-                store.Add(new InspectionRecord(DateTimeOffset.UtcNow, "a.png", "x", 0.9, 0.5, true, 10.01));
-                store.Add(new InspectionRecord(DateTimeOffset.UtcNow, "b.png", "x", 0.1, 0.5, false, null));
+                store.Add(new InspectionRecord(DateTimeOffset.UtcNow, "Coater", 1, Verdict.Reject, 0.9, 0.5, 12, ""));
+                store.Add(new InspectionRecord(DateTimeOffset.UtcNow, "Coater", 2, Verdict.CheckCamera, null, 0.5, 3, "dark"));
             }
             using var reopened = new ResultStore(path);
-            Assert.Equal((2, 1), reopened.Count());
+            Assert.Equal(1, reopened.Count("Coater", Verdict.Reject));
+            Assert.Equal(0, reopened.Count("Roll press", Verdict.Reject));
         }
         finally
         {

@@ -2,12 +2,12 @@ using System.Globalization;
 
 namespace CellSight.Core.Data;
 
-public sealed record LabelledImage(string Path, string Label, double CoatingWidthMm)
+public sealed record LabelledImage(string Path, string Label, double? CoatingWidthMm)
 {
     public string FileName => System.IO.Path.GetFileName(Path);
 }
 
-/// <summary>Reads a folder written by training/synth.py: images/ next to labels.csv.</summary>
+/// <summary>Reads a folder written by training/synth.py or coatingvision.py: images/ next to labels.csv.</summary>
 public static class LabelledDataset
 {
     private const string Header = "file,label,coating_width_mm";
@@ -26,7 +26,7 @@ public static class LabelledDataset
                 throw new InvalidDataException($"'{csv}' has a line without exactly three cells: {line}");
             return new LabelledImage(
                 Path.Combine(folder, "images", cells[0]), cells[1],
-                double.Parse(cells[2], CultureInfo.InvariantCulture));
+                cells[2].Length == 0 ? null : double.Parse(cells[2], CultureInfo.InvariantCulture));
         }).ToList();
     }
 }

@@ -1,7 +1,7 @@
-"""Synthetic images of coated battery electrode sheet, with pixel-exact ground truth.
+"""Synthetic images of battery electrode sheet after the coater and after the roll press.
 
-Every image is a dark coated band between two bright strips of bare foil. All
-parameters are invented; nothing here is derived from a real production line.
+Every image is a dark coated band between two bright strips of bare foil. Masks
+mark the defective pixels exactly. All parameters are invented; nothing here is derived from a real production line.
 
     python synth.py --out ../data
 """
@@ -18,7 +18,6 @@ import numpy as np
 HEIGHT, WIDTH = 256, 384
 MM_PER_PIXEL = 0.05
 NOMINAL_WIDTH_PX = 200.0
-DEFECTS = ("pinhole", "scratch", "agglomerate", "particle", "edge_chip")
 
 
 @dataclass(frozen=True)
@@ -34,6 +33,23 @@ class Conditions:
 
 NORMAL = Conditions()
 SHIFTED = Conditions(gain=(0.68, 0.82), shading=0.25, blur=(1.1, 1.5), noise=(4.0, 6.0), streaks=3.0)
+
+
+@dataclass(frozen=True)
+class Process:
+    """What a sheet looks like at one production step, and what can go wrong there."""
+
+    coating_level: float
+    texture: tuple[float, float]  # fine and coarse
+    streaks: float  # multiplies Conditions.streaks
+    defects: tuple[str, ...]
+
+
+PROCESSES = {
+    "coater": Process(72, (2.0, 1.5), 1.0, ("pinhole", "scratch", "agglomerate", "particle", "edge_chip")),
+    # Pressing makes the coating smoother and shinier.
+    "roll_press": Process(96, (1.4, 1.2), 0.7, ("crack", "wrinkle", "roll_mark", "delamination", "particle")),
+}
 
 
 @dataclass
@@ -67,8 +83,30 @@ def _scratch(rng, cx, cy, length, thickness) -> np.ndarray:
     return line.astype(np.float32) / 255
 
 
-def generate(rng: np.random.Generator, label: str, conditions: Conditions = NORMAL) -> Sample:
-    """Draws one sheet. `label` is "good" or one of DEFECTS."""
+def _crack(rng, cx, cy, length) -> np.ndarray:
+    """A thin line that changes direction at random."""
+    steps = np.cumsum(rng.normal(0, 0.45, 9)) + rng.uniform(0, 2 * np.pi)
+    x = np.cumsum(np.cos(steps)) * length / 9
+    y = np.cumsum(np.sin(steps)) * length / 9
+    points = np.stack([cx + x - x.mean(), cy + y - y.mean()], axis=1)
+    line = np.zeros((HEIGHT, WIDTH), np.uint8)
+    cv2.polylines(line, [np.round(points * 16).astype(np.int32).reshape(-1, 1, 2)], False, 255, 1, cv2.LINE_AA, shift=4)
+    return line.astype(np.float32) / 255
+
+
+def _wrinkle(rng, cx, cy) -> np.ndarray:
+    """A soft fold, bright on one side and dark on the other."""
+    angle, length, width = rng.uniform(-0.6, 0.6), rng.uniform(70, 160), rng.uniform(3, 5)
+    y, x = np.mgrid[0:HEIGHT, 0:WIDTH].astype(np.float32)
+    along = (x - cx) * np.cos(angle) + (y - cy) * np.sin(angle)
+    across = (y - cy) * np.cos(angle) - (x - cx) * np.sin(angle)
+    profile = across / width * np.exp(0.5 - 0.5 * (across / width) ** 2)
+    return profile * np.exp(-((along / (length / 2)) ** 4))
+
+
+def generate(rng: np.random.Generator, label: str, conditions: Conditions = NORMAL,
+             process: Process = PROCESSES["coater"]) -> Sample:
+    """Draws one sheet. `label` is "good" or one of the defects of the process."""
     shape = (HEIGHT, WIDTH)
     rows = np.arange(HEIGHT, dtype=np.float32)[:, None]
 
@@ -92,9 +130,9 @@ def generate(rng: np.random.Generator, label: str, conditions: Conditions = NORM
         full = np.clip(rows + 0.5 - top, 0, 1) * np.clip(bottom - rows + 0.5, 0, 1)
         mask[(full - coating) > 0.5] = 255
 
-    texture = 2.0 * _smooth_noise(rng, shape, 1.5) + 1.5 * _smooth_noise(rng, shape, 12)
-    streaks = conditions.streaks * _smooth_noise(rng, (HEIGHT, 1), 1.0)
-    coated = 72 + texture + streaks
+    texture = process.texture[0] * _smooth_noise(rng, shape, 1.5) + process.texture[1] * _smooth_noise(rng, shape, 12)
+    streaks = conditions.streaks * process.streaks * _smooth_noise(rng, (HEIGHT, 1), 1.0)
+    coated = process.coating_level + texture + streaks
     foil = 188 + 3.0 * _smooth_noise(rng, shape, 2.0)
 
     # Harmless marks that a real sheet also has: faint, and not counted as defects.
@@ -125,6 +163,30 @@ def generate(rng: np.random.Generator, label: str, conditions: Conditions = NORM
         core = _soft_blob(shape, cx, cy, 1.2, 1.2, 0)
         coated = coated - rng.uniform(25, 45) * blob + rng.uniform(60, 130) * core
         mask[blob > 0.5] = 255
+    elif label == "crack":
+        line = _crack(rng, cx, cy, rng.uniform(25, 90))
+        coated = coated - rng.uniform(25, 55) * line
+        mask[line > 0.3] = 255
+    elif label == "wrinkle":
+        fold = _wrinkle(rng, cx, cy)
+        coated = coated + rng.uniform(12, 28) * fold
+        mask[np.abs(fold) > 0.5] = 255
+    elif label == "roll_mark":
+        # Dirt on the roll leaves the same dent once per turn.
+        pitch, r, depth = rng.uniform(85, 110), rng.uniform(2.5, 5), rng.uniform(20, 38)
+        for x in np.arange(cx % pitch, WIDTH, pitch):
+            dent = _soft_blob(shape, x, cy, r, r * 0.8, 0)
+            coated = coated - depth * dent
+            mask[dent > 0.5] = 255
+    elif label == "delamination":
+        patch = np.zeros(shape, np.float32)
+        for _ in range(rng.integers(3, 7)):
+            patch = np.maximum(patch, _soft_blob(shape, cx + rng.normal(0, 5), cy + rng.normal(0, 4),
+                                                 rng.uniform(2, 6), rng.uniform(2, 5), rng.uniform(0, 180)))
+        coated = coated + rng.uniform(35, 80) * patch
+        mask[patch > 0.5] = 255
+    elif label not in ("good", "edge_chip"):
+        raise ValueError(f"unknown label {label!r}")
 
     image = foil * (1 - coating) + coated * coating
     ramp = np.linspace(-1, 1, WIDTH, dtype=np.float32)[None, :] * rng.choice([-1, 1])
@@ -134,22 +196,21 @@ def generate(rng: np.random.Generator, label: str, conditions: Conditions = NORM
     return Sample(np.clip(np.round(image), 0, 255).astype(np.uint8), mask, label, float(width))
 
 
-def write_split(root: Path, name: str, seed: int, good: int, per_defect: int, conditions=NORMAL,
-                extra_shifted: int = 0) -> None:
+def write_split(folder: Path, process: Process, seed: int, good: int, per_defect: int,
+                conditions: Conditions = NORMAL, extra_shifted: int = 0) -> None:
     """Writes images/, masks/ and labels.csv. `extra_shifted` appends good sheets in drifted light."""
-    folder = root / name
     (folder / "images").mkdir(parents=True, exist_ok=True)
     (folder / "masks").mkdir(exist_ok=True)
     rng = np.random.default_rng(seed)
-    labels = ["good"] * good + [d for d in DEFECTS for _ in range(per_defect)]
+    labels = ["good"] * good + [d for d in process.defects for _ in range(per_defect)]
     rng.shuffle(labels)
     jobs = [(str(label), conditions) for label in labels] + [("good", SHIFTED)] * extra_shifted
     with open(folder / "labels.csv", "w", newline="") as f:
         out = csv.writer(f, lineterminator="\n")
         out.writerow(["file", "label", "coating_width_mm"])
         for i, (label, light) in enumerate(jobs):
-            sample = generate(rng, label, light)
-            file = f"{name}_{i:04d}.png"
+            sample = generate(rng, label, light, process)
+            file = f"{folder.name}_{i:04d}.png"
             cv2.imwrite(str(folder / "images" / file), sample.image)
             if label != "good":
                 cv2.imwrite(str(folder / "masks" / file), sample.mask)
@@ -161,10 +222,12 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=Path("../data"))
     args = parser.parse_args()
     # Training images are drawn on the fly in train.py; these splits use other seeds.
-    write_split(args.out, "validation", seed=1001, good=600, per_defect=60)
-    write_split(args.out, "test", seed=2002, good=600, per_defect=60)
-    write_split(args.out, "test_shifted", seed=3003, good=300, per_defect=30, conditions=SHIFTED)
-    write_split(args.out, "samples", seed=4004, good=20, per_defect=4, extra_shifted=4)
+    for name, process in PROCESSES.items():
+        root = args.out / name
+        write_split(root / "validation", process, seed=1001, good=600, per_defect=60)
+        write_split(root / "test", process, seed=2002, good=600, per_defect=60)
+        write_split(root / "test_shifted", process, seed=3003, good=300, per_defect=30, conditions=SHIFTED)
+        write_split(root / "samples", process, seed=4004, good=20, per_defect=4, extra_shifted=4)
 
 
 if __name__ == "__main__":

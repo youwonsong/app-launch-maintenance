@@ -20,7 +20,7 @@ public sealed class RateChart : ChartBase
     public double Baseline { get => GetValue(BaselineProperty); set => SetValue(BaselineProperty, value); }
     public double UpperLimit { get => GetValue(UpperLimitProperty); set => SetValue(UpperLimitProperty, value); }
 
-    protected override double MaximumRate => 0.4;
+    protected override double MaximumRate => UpperLimit > 0.3 ? 0.8 : 0.4;
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {

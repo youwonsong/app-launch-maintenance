@@ -12,6 +12,12 @@ public sealed record RuleLimits
     public double SpotContrast { get; init; } = 0.215;
     public double LineContrast { get; init; } = 0.115;
     public double EdgeDeviationPixels { get; init; } = 1.5;
+
+    /// <summary>Scratches are bright because they expose foil. Cracks are dark.</summary>
+    public bool FindDarkLines { get; init; }
+
+    /// <summary>False when the camera sees coating only: then there are no edges to check.</summary>
+    public bool HasFoilEdges { get; init; } = true;
 }
 
 /// <summary>
@@ -30,6 +36,14 @@ public sealed class RuleInspector(RuleLimits? limits = null) : IInspector
 
     public Analysis Analyze(GrayImage image)
     {
+        if (!_limits.HasFoilEdges)
+        {
+            var surface = new float[image.Width * image.Height];
+            var level = Statistics.Median(image.Pixels.Select(p => (double)p));
+            ScoreSurface(image, Enumerable.Repeat(level, image.Width).ToArray(), 0, image.Height - 1, surface);
+            return new Analysis(surface.Max(), new ScoreMap(image.Width, image.Height, surface));
+        }
+
         var edges = CoatingLocator.Locate(image);
         var nominal = edges.Width;
         var firstRow = (int)Math.Ceiling(nominal.TopEdge) + EdgeMargin;
@@ -38,14 +52,14 @@ public sealed class RuleInspector(RuleLimits? limits = null) : IInspector
             throw new InspectionException("The coated band is too narrow to inspect.");
 
         var map = new float[image.Width * image.Height];
-        ScoreSurface(image, edges, firstRow, lastRow, map);
+        ScoreSurface(image, edges.CoatingLevel, firstRow, lastRow, map);
         ScoreEdges(image, edges, nominal, map);
         return new Analysis(map.Max(), new ScoreMap(image.Width, image.Height, map));
     }
 
-    private void ScoreSurface(GrayImage image, CoatingEdges edges, int firstRow, int lastRow, float[] map)
+    private void ScoreSurface(GrayImage image, double[] coatingLevel, int firstRow, int lastRow, float[] map)
     {
-        using var contrast = Flatten(image, edges, firstRow, lastRow);
+        using var contrast = Flatten(image, coatingLevel, firstRow, lastRow);
 
         using var smooth = new Mat();
         Cv2.GaussianBlur(contrast, smooth, new Size(0, 0), 0.8);
@@ -58,7 +72,9 @@ public sealed class RuleInspector(RuleLimits? limits = null) : IInspector
             using var kernel = LineKernel(Math.PI * i / LineAngles);
             using var response = new Mat();
             Cv2.Filter2D(contrast, response, -1, kernel, borderType: BorderTypes.Reflect101);
-            Cv2.Max(lines, response, lines); // scratches expose bright foil, so only bright lines count
+            if (_limits.FindDarkLines)
+                Cv2.Absdiff(response, Scalar.All(0), response);
+            Cv2.Max(lines, response, lines);
         }
 
         spots.GetArray(out float[] spotValues);
@@ -70,7 +86,7 @@ public sealed class RuleInspector(RuleLimits? limits = null) : IInspector
     }
 
     /// <summary>Relative deviation from the local coating level, without coating streaks or slow shading.</summary>
-    private static Mat Flatten(GrayImage image, CoatingEdges edges, int firstRow, int lastRow)
+    private static Mat Flatten(GrayImage image, double[] coatingLevel, int firstRow, int lastRow)
     {
         int width = image.Width, height = lastRow - firstRow + 1;
         var values = new float[width * height];
@@ -78,7 +94,7 @@ public sealed class RuleInspector(RuleLimits? limits = null) : IInspector
         for (var y = 0; y < height; y++)
         {
             for (var x = 0; x < width; x++)
-                row[x] = image.Pixels[(y + firstRow) * width + x] / Math.Max(edges.CoatingLevel[x], 1) - 1;
+                row[x] = image.Pixels[(y + firstRow) * width + x] / Math.Max(coatingLevel[x], 1) - 1;
             var streak = Statistics.Median(row);
             for (var x = 0; x < width; x++)
                 values[y * width + x] = (float)(row[x] - streak);

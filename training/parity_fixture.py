@@ -16,8 +16,8 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def main() -> None:
-    session = onnxruntime.InferenceSession(str(ROOT / "models" / "defectnet.onnx"))
-    folder = ROOT / "data" / "samples"
+    session = onnxruntime.InferenceSession(str(ROOT / "models" / "coater.onnx"))
+    folder = ROOT / "data" / "coater" / "samples"
     cases = []
     with open(folder / "labels.csv", newline="") as f:
         for row in list(csv.DictReader(f))[:6]:

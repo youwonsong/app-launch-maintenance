@@ -15,6 +15,8 @@ public sealed class OnnxInspector : IInspector, IDisposable
         _session = new InferenceSession(modelPath);
         var shape = _session.InputMetadata["image"].Dimensions; // batch, channel, height, width
         (_height, _width) = (shape[2], shape[3]);
+        // The first run is many times slower than the rest. Better now than on the first sheet.
+        Analyze(new GrayImage(_width, _height, new byte[_width * _height]));
     }
 
     public string Name => "Neural network (PyTorch)";

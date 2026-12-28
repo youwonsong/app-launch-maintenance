@@ -3,23 +3,29 @@ using CellSight.Core;
 using CellSight.Core.Data;
 using CellSight.Core.Evaluation;
 using CellSight.Core.Inspection;
+using CellSight.Core.Line;
 
 const double MmPerPixel = 0.05;
 const double TargetEscapeRate = 0.01;
-string[] splits = [InspectorReport.ValidationSplit, "test", "test_shifted"];
 
-if (args is not ["evaluate", var dataFolder, var modelPath, var reportPath])
+if (args is not ["evaluate", var process, var dataFolder, var modelsFolder]
+    || Recipe.All.SingleOrDefault(r => r.Id == process) is not { } recipe)
 {
-    Console.Error.WriteLine("Usage: cellsight evaluate <data folder> <model.onnx> <report.json>");
+    Console.Error.WriteLine($"Usage: cellsight evaluate <{string.Join('|', Recipe.All.Select(r => r.Id))}> <data folder> <models folder>");
     return 2;
 }
+dataFolder = Path.Combine(dataFolder, recipe.Id);
+var splits = new[] { InspectorReport.ValidationSplit, "test", "test_shifted" }
+    .Where(split => Directory.Exists(Path.Combine(dataFolder, split))).ToArray(); // the photos have no drifted set
+var modelPath = Path.Combine(modelsFolder, recipe.Id + ".onnx");
+var reportPath = Path.Combine(modelsFolder, recipe.Id + ".json");
 
 using var network = new OnnxInspector(modelPath);
 var datasets = splits.Select(split => (split, images: LabelledDataset.Load(Path.Combine(dataFolder, split))
     .Select(item => (item, image: GrayImage.Load(item.Path))).ToList())).ToList();
 
 var reports = new List<InspectorReport>();
-foreach (IInspector inspector in new IInspector[] { new RuleInspector(), network })
+foreach (IInspector inspector in new IInspector[] { new RuleInspector(recipe.Rules), network })
 {
     var milliseconds = new List<double>();
     var scores = datasets.Select(d => new SplitScores(d.split, d.images.Select(x =>
@@ -45,11 +51,12 @@ foreach (IInspector inspector in new IInspector[] { new RuleInspector(), network
         Console.WriteLine($"    test {group.Key,-12} missed {group.Count(s => s.Score < threshold)} of {group.Count()}");
 }
 
-Console.WriteLine("\nCoating width, measured minus true:");
-foreach (var (split, images) in datasets)
+if (recipe.Rules.HasFoilEdges)
+    Console.WriteLine("\nCoating width, measured minus true:");
+foreach (var (split, images) in datasets.Where(_ => recipe.Rules.HasFoilEdges))
 {
     var errors = images
-        .Select(x => CoatingLocator.Locate(x.image).Width.Millimetres(MmPerPixel) - x.item.CoatingWidthMm)
+        .Select(x => CoatingLocator.Locate(x.image).Width.Millimetres(MmPerPixel) - x.item.CoatingWidthMm!.Value)
         .Select(e => e * 1000).ToList();
     var mean = errors.Average();
     var deviation = Math.Sqrt(errors.Average(e => (e - mean) * (e - mean)));
@@ -59,7 +66,7 @@ foreach (var (split, images) in datasets)
 Console.WriteLine("\nImage health check, sheets flagged before inspection:");
 foreach (var (split, images) in datasets)
 {
-    var health = images.Select(x => ImageHealthCheck.Measure(x.image)).ToList();
+    var health = images.Select(x => ImageHealthCheck.Measure(x.image, recipe.Health)).ToList();
     Console.WriteLine($"  {split,-13} flagged {Rate(health.Count(h => !h.IsTrustworthy), health.Count)}   "
         + $"ranges: light {Range(h => h.LightLevel)}, shading {Range(h => h.Shading)}, "
         + $"blur {Range(h => h.EdgeBlurPixels)}, noise {Range(h => h.Noise)}");

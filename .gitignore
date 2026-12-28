@@ -6,7 +6,8 @@ __pycache__/
 .pytest_cache/
 .venv/
 logs/
-results.db
-/data/validation/
-/data/test/
-/data/test_shifted/
+line.db*
+/data/*/train/
+/data/*/validation/
+/data/*/test/
+/data/*/test_shifted/

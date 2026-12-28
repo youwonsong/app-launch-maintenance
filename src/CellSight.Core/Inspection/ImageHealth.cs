@@ -1,10 +1,12 @@
 namespace CellSight.Core.Inspection;
 
-/// <summary>What a camera in good order delivers. The defaults fit the synthetic line's normal light.</summary>
+/// <summary>What a camera in good order delivers. The defaults fit the synthetic sheets.</summary>
 public sealed record HealthLimits
 {
-    public double ReferenceFoilLevel { get; init; } = 188;
-    public double LightLevelTolerance { get; init; } = 0.12;
+    /// <summary>Grey level of the foil, or of the coating when no foil is in view.</summary>
+    public double ReferenceLevel { get; init; } = 188;
+    public double LevelTolerance { get; init; } = 0.12;
+    public bool HasFoilEdges { get; init; } = true;
     public double MaximumShading { get; init; } = 0.15;
     public double MaximumEdgeBlurPixels { get; init; } = 1.05;
     public double MaximumNoise { get; init; } = 4.0;
@@ -13,7 +15,7 @@ public sealed record HealthLimits
 /// <summary>
 /// The state of the camera and the light, read from the sheet's own foil and edges.
 /// </summary>
-/// <param name="LightLevel">Foil brightness relative to the reference; 1 is nominal.</param>
+/// <param name="LightLevel">Brightness relative to the reference; 1 is nominal.</param>
 /// <param name="Shading">Brightness change from the centre to the side of the image, as a fraction.</param>
 /// <param name="EdgeBlurPixels">Sigma of the blur on the coating edge.</param>
 /// <param name="Noise">Pixel-to-pixel noise in grey levels.</param>
@@ -31,10 +33,15 @@ public sealed record ImageHealth(
 public static class ImageHealthCheck
 {
     private const int FoilRows = 8;
+    private const int WhiteLevel = 250;
+    private const double MaximumWhiteShare = 0.9;
 
     public static ImageHealth Measure(GrayImage image, HealthLimits? limits = null)
     {
         limits ??= new HealthLimits();
+        if (!limits.HasFoilEdges)
+            return MeasureCoatingOnly(image, limits);
+
         CoatingEdges edges;
         try
         {
@@ -52,12 +59,12 @@ public static class ImageHealthCheck
         var right = foil[^quarter..].Average();
         // The side quarters are centred at 3/4 of the way out, hence the factor to reach the border.
         var shading = Math.Abs(right - left) / (right + left) / 0.75;
-        var light = level / limits.ReferenceFoilLevel;
+        var light = level / limits.ReferenceLevel;
         var blur = EdgeBlur(image, edges);
         var noise = Noise(image, edges);
 
         var problems = new List<string>();
-        if (Math.Abs(light - 1) > limits.LightLevelTolerance)
+        if (Math.Abs(light - 1) > limits.LevelTolerance)
             problems.Add($"light level {Math.Abs(light - 1):P0} too {(light < 1 ? "low" : "high")}");
         if (shading > limits.MaximumShading)
             problems.Add($"uneven light ({shading:P0})");
@@ -66,6 +73,21 @@ public static class ImageHealthCheck
         if (noise > limits.MaximumNoise)
             problems.Add($"noisy image ({noise:F1} levels)");
         return new ImageHealth(light, shading, blur, noise, problems);
+    }
+
+    /// <summary>
+    /// Without foil only two faults are certain: too dark, and so bright that nothing is visible. A picture
+    /// that is partly white may simply show peeled coating. Focus and shading stay unmeasured (NaN).
+    /// </summary>
+    private static ImageHealth MeasureCoatingOnly(GrayImage image, HealthLimits limits)
+    {
+        var light = Statistics.Median(image.Pixels.Select(p => (double)p)) / limits.ReferenceLevel;
+        var white = image.Pixels.Count(p => p >= WhiteLevel) / (double)image.Pixels.Length;
+        string[] problems =
+            light < 1 - limits.LevelTolerance ? [$"light level {1 - light:P0} too low"]
+            : white > MaximumWhiteShare ? [$"overexposed ({white:P0} white)"]
+            : [];
+        return new ImageHealth(light, double.NaN, double.NaN, double.NaN, problems);
     }
 
     private static double FoilLevel(GrayImage image, int x)

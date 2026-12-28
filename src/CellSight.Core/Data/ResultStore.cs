@@ -1,10 +1,11 @@
+using CellSight.Core.Line;
 using Microsoft.Data.Sqlite;
 
 namespace CellSight.Core.Data;
 
 public sealed record InspectionRecord(
-    DateTimeOffset Time, string File, string Inspector, double Score, double Threshold, bool Rejected,
-    double? CoatingWidthMm);
+    DateTimeOffset Time, string Station, int Sheet, Verdict Verdict, double? Score, double Threshold,
+    double Milliseconds, string Note);
 
 /// <summary>Keeps every decision, with the threshold in force at the time, in a SQLite file.</summary>
 public sealed class ResultStore : IDisposable
@@ -23,12 +24,13 @@ public sealed class ResultStore : IDisposable
             CREATE TABLE IF NOT EXISTS inspection (
                 id INTEGER PRIMARY KEY,
                 time TEXT NOT NULL,
-                file TEXT NOT NULL,
-                inspector TEXT NOT NULL,
-                score REAL NOT NULL,
+                station TEXT NOT NULL,
+                sheet INTEGER NOT NULL,
+                verdict TEXT NOT NULL,
+                score REAL,
                 threshold REAL NOT NULL,
-                rejected INTEGER NOT NULL,
-                coating_width_mm REAL
+                milliseconds REAL NOT NULL,
+                note TEXT NOT NULL
             )
             """;
         command.ExecuteNonQuery();
@@ -38,26 +40,27 @@ public sealed class ResultStore : IDisposable
     {
         using var command = _connection.CreateCommand();
         command.CommandText = """
-            INSERT INTO inspection (time, file, inspector, score, threshold, rejected, coating_width_mm)
-            VALUES ($time, $file, $inspector, $score, $threshold, $rejected, $width)
+            INSERT INTO inspection (time, station, sheet, verdict, score, threshold, milliseconds, note)
+            VALUES ($time, $station, $sheet, $verdict, $score, $threshold, $milliseconds, $note)
             """;
         command.Parameters.AddWithValue("$time", record.Time.ToUniversalTime().ToString("O"));
-        command.Parameters.AddWithValue("$file", record.File);
-        command.Parameters.AddWithValue("$inspector", record.Inspector);
-        command.Parameters.AddWithValue("$score", record.Score);
+        command.Parameters.AddWithValue("$station", record.Station);
+        command.Parameters.AddWithValue("$sheet", record.Sheet);
+        command.Parameters.AddWithValue("$verdict", record.Verdict.ToString());
+        command.Parameters.AddWithValue("$score", (object?)record.Score ?? DBNull.Value);
         command.Parameters.AddWithValue("$threshold", record.Threshold);
-        command.Parameters.AddWithValue("$rejected", record.Rejected);
-        command.Parameters.AddWithValue("$width", (object?)record.CoatingWidthMm ?? DBNull.Value);
+        command.Parameters.AddWithValue("$milliseconds", record.Milliseconds);
+        command.Parameters.AddWithValue("$note", record.Note);
         command.ExecuteNonQuery();
     }
 
-    public (int Total, int Rejected) Count()
+    public int Count(string station, Verdict verdict)
     {
         using var command = _connection.CreateCommand();
-        command.CommandText = "SELECT COUNT(*), COALESCE(SUM(rejected), 0) FROM inspection";
-        using var reader = command.ExecuteReader();
-        reader.Read();
-        return (reader.GetInt32(0), reader.GetInt32(1));
+        command.CommandText = "SELECT COUNT(*) FROM inspection WHERE station = $station AND verdict = $verdict";
+        command.Parameters.AddWithValue("$station", station);
+        command.Parameters.AddWithValue("$verdict", verdict.ToString());
+        return Convert.ToInt32(command.ExecuteScalar());
     }
 
     public void Dispose() => _connection.Dispose();

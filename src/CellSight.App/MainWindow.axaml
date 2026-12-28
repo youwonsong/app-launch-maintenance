@@ -1,11 +1,11 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:CellSight.Presentation"
-        xmlns:c="using:CellSight.App.Controls"
+        xmlns:app="using:CellSight.App"
         x:Class="CellSight.App.MainWindow"
         x:DataType="vm:MainViewModel"
-        Title="CellSight: electrode sheet inspection"
-        Width="1320" Height="860" MinWidth="1080" MinHeight="720"
+        Title="CellSight"
+        Width="1320" Height="900" MinWidth="1080" MinHeight="760"
         Background="#111111">
   <Window.Styles>
     <Style Selector="Border.card">
@@ -40,94 +40,45 @@
   </Window.Styles>
 
   <Panel>
-    <TextBlock x:Name="Status" Text="Analysing sample sheets…" HorizontalAlignment="Center" VerticalAlignment="Center"
+    <TextBlock x:Name="Status" Text="Loading models and sample sheets…" HorizontalAlignment="Center" VerticalAlignment="Center"
                IsVisible="{Binding $parent[Window].DataContext, Converter={x:Static ObjectConverters.IsNull}}" />
 
-    <Grid Margin="16" ColumnDefinitions="230,*,400" ColumnSpacing="16"
-          IsVisible="{Binding $parent[Window].DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
-
-      <Border Classes="card" Padding="8,16">
+    <TabControl Margin="16" IsVisible="{Binding $parent[Window].DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <TabItem Header="Line">
         <DockPanel>
-          <TextBlock Classes="title" DockPanel.Dock="Top" Margin="8,0,0,8" Text="Sample sheets" />
-          <ListBox ItemsSource="{Binding Samples}" SelectedItem="{Binding SelectedSample}" Background="Transparent">
-            <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="vm:SampleViewModel">
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Text="{Binding Truth}" />
-                  <TextBlock Grid.Column="1" Text="{Binding Verdict}" Classes.wrong="{Binding IsWrong}" />
-                </Grid>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-        </DockPanel>
-      </Border>
-
-      <Grid Grid.Column="1" RowDefinitions="*,270" RowSpacing="16">
-        <Border Classes="card">
-          <DockPanel>
-            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
-              <StackPanel Spacing="2">
-                <TextBlock Classes="decision" Classes.rejected="{Binding IsRejected}"
-                           Classes.camera="{Binding NeedsCameraCheck}" Text="{Binding DecisionText}" />
-                <TextBlock Classes="muted" Text="{Binding ScoreText}" />
-              </StackPanel>
-              <CheckBox Grid.Column="1" Content="Show heat map" IsChecked="{Binding ShowHeatMap}" VerticalAlignment="Top" />
-            </Grid>
-            <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" Spacing="4">
-              <TextBlock Text="{Binding WidthText, StringFormat='Coating width: {0}'}" />
-              <TextBlock Text="{Binding HealthText, StringFormat='Camera and light: {0}'}" TextWrapping="Wrap" />
-            </StackPanel>
-            <c:SheetView Image="{Binding SelectedSample.Image}" Map="{Binding CurrentMap}" Findings="{Binding Findings}"
-                         Threshold="{Binding Threshold}" ShowHeatMap="{Binding ShowHeatMap}" ClipToBounds="True"
-                         RenderOptions.BitmapInterpolationMode="HighQuality" />
-          </DockPanel>
-        </Border>
-
-        <Border Classes="card" Grid.Row="1">
-          <DockPanel>
-            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="12" Margin="0,0,0,8">
-              <StackPanel Spacing="2">
-                <TextBlock Classes="title" Text="Simulated line: reject rate" />
-                <TextBlock Text="{Binding AlarmText}" Foreground="#eb6263" FontSize="12" TextWrapping="Wrap" />
-              </StackPanel>
-              <CheckBox Grid.Column="1" Content="More defects" IsChecked="{Binding DefectRateRaised}" />
-              <Button Grid.Column="2" Content="Start / stop" Command="{Binding ToggleLineCommand}" />
-              <Button Grid.Column="3" Content="Reset" Command="{Binding ResetLineCommand}" />
-            </Grid>
-            <c:RateChart Points="{Binding Rates}" Baseline="{Binding Baseline}" UpperLimit="{Binding UpperLimit}" />
-          </DockPanel>
-        </Border>
-      </Grid>
-
-      <Border Classes="card" Grid.Column="2">
-        <DockPanel>
-          <StackPanel DockPanel.Dock="Top" Spacing="8">
-            <TextBlock Classes="title" Text="Inspection method" />
-            <ComboBox ItemsSource="{Binding Inspectors}" SelectedItem="{Binding SelectedInspector}" HorizontalAlignment="Stretch"
-                      DisplayMemberBinding="{Binding Name}" />
-            <TextBlock Classes="title" Margin="0,12,0,0" Text="Reject threshold" />
-            <Slider Minimum="0" Maximum="{Binding MaximumThreshold}" Value="{Binding Threshold}" />
-            <TextBlock Classes="muted" Text="{Binding RecommendationText}" />
-            <Button Content="Use recommended" Command="{Binding UseRecommendedThresholdCommand}" />
-
-            <TextBlock Classes="title" Margin="0,12,0,0" Text="Errors on the test set" />
-            <ComboBox ItemsSource="{Binding TestSets}" SelectedItem="{Binding SelectedTestSet}" HorizontalAlignment="Stretch"
-                      DisplayMemberBinding="{Binding Title}" />
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Ellipse Width="10" Height="10" Fill="#e76624" />
-              <TextBlock Text="{Binding EscapeText, StringFormat='Escapes  {0}'}" FontSize="13" />
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Ellipse Width="10" Height="10" Fill="#338ced" />
-              <TextBlock Text="{Binding OverkillText, StringFormat='Overkill  {0}'}" FontSize="13" />
-            </StackPanel>
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="0,8,0,12">
+            <Button Command="{Binding ToggleLineCommand}">
+              <Panel>
+                <TextBlock Text="Start the line" IsVisible="{Binding !IsRunning}" />
+                <TextBlock Text="Stop the line" IsVisible="{Binding IsRunning}" />
+              </Panel>
+            </Button>
+            <TextBlock Classes="muted" VerticalAlignment="Center"
+                       Text="Virtual cameras and a virtual PLC over Modbus TCP. Coater and roll press pictures are synthetic; the photos are CoatingVision, CC BY 4.0." />
+            <TextBlock Text="{Binding LineError}" Foreground="#eb6263" VerticalAlignment="Center" />
           </StackPanel>
-          <TextBlock DockPanel.Dock="Bottom" Classes="muted" Margin="0,8,0,0"
-                     Text="All images are synthetic. Rates above 20% leave the top of the chart." />
-          <c:CurveChart Margin="0,12,0,0" MaxHeight="300" VerticalAlignment="Stretch" Curve="{Binding Curve}" Threshold="{Binding Threshold}"
-                        MaximumThreshold="{Binding MaximumThreshold}" />
+          <ItemsControl ItemsSource="{Binding Stations}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <UniformGrid Rows="1" ColumnSpacing="16" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:StationViewModel">
+                <app:StationCard />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
         </DockPanel>
-      </Border>
-    </Grid>
+      </TabItem>
+
+      <TabItem Header="Threshold study">
+        <DockPanel>
+          <ComboBox DockPanel.Dock="Top" Margin="0,8,0,12" Width="230" ItemsSource="{Binding Analyses}"
+                    SelectedItem="{Binding SelectedAnalysis}" DisplayMemberBinding="{Binding Recipe.Name}" />
+          <app:AnalysisPage DataContext="{Binding SelectedAnalysis}" />
+        </DockPanel>
+      </TabItem>
+    </TabControl>
   </Panel>
 </Window>
