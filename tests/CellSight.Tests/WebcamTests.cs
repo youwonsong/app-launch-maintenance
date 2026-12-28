@@ -143,6 +143,8 @@ public sealed class WebcamTests : IDisposable
         public void Dispose() => Disposed = true;
     }
 
+    // Without a window the page is updated on another thread than the test's. These tests therefore wait
+    // for VerdictText, which the page sets after the properties that are checked next.
     [Fact]
     public async Task Page_judges_live_and_clears_the_verdict_when_the_camera_breaks()
     {
@@ -154,14 +156,14 @@ public sealed class WebcamTests : IDisposable
         await Until.True(() => page.Status.StartsWith("Light is locked"));
 
         camera.Hole = true;
-        await Until.True(() => page.IsRejected);
+        await Until.True(() => page.VerdictText.Contains("REJECT"));
         // The line filter may add specks around the hole, so only the worst finding is certain to be the hole.
         Assert.InRange(page.Findings[0].Area, 16, 40);
 
         camera.Broken = true;
-        await Until.True(() => !page.IsRunning);
+        await Until.True(() => page.VerdictText == "Camera is off");
         Assert.Contains("unplugged", page.Status);
-        Assert.Equal("Camera is off", page.VerdictText);
+        Assert.False(page.IsRunning);
         Assert.False(page.SaveGoodCommand.CanExecute(null));
         Assert.True(camera.Disposed);
     }
@@ -171,8 +173,8 @@ public sealed class WebcamTests : IDisposable
     {
         using var page = new WebcamViewModel(new TaughtPhotos(_folder), _ => new FakeWebcam(), TestSheets.Silent);
         await page.ToggleCameraCommand.ExecuteAsync(null);
-        await Until.True(() => page.SaveGoodCommand.CanExecute(null));
-        Assert.Equal("NOT TAUGHT YET", page.VerdictText);
+        await Until.True(() => page.VerdictText == "NOT TAUGHT YET");
+        Assert.True(page.SaveGoodCommand.CanExecute(null));
         page.SaveGoodCommand.Execute(null);
         Assert.False(page.SaveGoodCommand.CanExecute(null)); // the same picture again would teach nothing
         Assert.StartsWith("1 good, 0 defective", page.TeachingText);
