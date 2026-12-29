@@ -16,6 +16,19 @@ public sealed class GrayImage
     public int Height { get; }
     public byte[] Pixels { get; }
 
+    /// <summary>Upper median, as in Statistics.Median, but counted instead of sorted, which is much faster.</summary>
+    public byte MedianLevel()
+    {
+        Span<int> histogram = stackalloc int[256];
+        foreach (var pixel in Pixels)
+            histogram[pixel]++;
+        var remaining = Pixels.Length / 2;
+        var level = 0;
+        while ((remaining -= histogram[level]) >= 0)
+            level++;
+        return (byte)level;
+    }
+
     public static GrayImage Load(string path)
     {
         // Decoding from bytes also works for non-ASCII paths on Windows, where imread does not.

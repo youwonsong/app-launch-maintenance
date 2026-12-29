@@ -42,9 +42,31 @@ Put a sheet down and take your hand away: it is inspected once, and the result s
 
 ## 알아둘 점 / Good to know
 
-- 기준값은 정상 중 가장 높은 점수와 불량 중 가장 낮은 점수의 한가운데예요. 두 점수가 겹치면 불량을 잡는 쪽을 택해서 과검이 늘어요.
-  The threshold lies halfway between the highest good score and the lowest defective score. If the two overlap, catching defects wins and overkill goes up.
+- 자동일 때 기준은 정상 중 가장 높은 점수와 불량 중 가장 낮은 점수의 한가운데예요. 두 점수가 겹치면 불량을 잡는 쪽을 택해서 과검이 늘어요.
+  When automatic, the limit lies halfway between the highest good score and the lowest defective score. If the two overlap, catching defects wins and overkill goes up.
 - 초점이 흐려진 것은 아직 알아채지 못해요. 화면을 직접 보고 확인하세요.
   It does not notice poor focus yet. Check the picture yourself.
 - 사진은 내 PC의 `%LocalAppData%\CellSight\webcam`에만 저장되고, 인터넷으로 보내지 않아요.
   Photos stay on your PC, in `%LocalAppData%\CellSight\webcam`. Nothing is sent anywhere.
+
+## 파라미터 바꿔보기 / Changing the parameters
+
+`Parameters` 탭에서 값을 바꾸면 저장된 사진 전체를 다시 판정하고, 과검과 미검이 어떻게 바뀌는지 보여줘요. 웹캠 화면에도 바로 적용돼요. 웹캠이 없어도 `Sample coating photos`를 고르면 공개된 실제 전극 사진으로 연습할 수 있어요.
+On the `Parameters` page every change judges all saved photos again and shows what happens to escapes and overkill. The webcam page uses the same values at once. Without a webcam, choose `Sample coating photos` and practise on public photos of real electrode.
+
+| 값 / Value | 뜻 / Meaning |
+| --- | --- |
+| Contrast: Spot, Line | 주변보다 몇 % 밝거나 어두우면 점이나 선 불량으로 볼지<br>How many percent brighter or darker than its surroundings a spot or line must be |
+| Gray value: Minimum, Maximum | 이 GV보다 어둡거나 밝은 픽셀은 불량. 0과 255면 꺼져요<br>Pixels darker or brighter than this GV are a defect. 0 and 255 switch it off |
+| Smallest defect: Width, Height, Area | 셋을 모두 넘는 크기만 불량으로 봐요<br>Only a mark that reaches all three sizes counts |
+| Inspection area (ROI) | 화면 가장자리에서 검사하지 않을 부분<br>Borders of the picture that are not inspected |
+| Light check: Normal level, Tolerance | 평소 밝기와 허용 범위. 벗어나면 판정하지 않고 카메라 확인을 띄워요<br>Normal brightness and how far it may drift. Outside it, the sheet is not judged |
+
+- **자동과 수동.** 처음에는 대비와 평소 밝기를 내 사진에서 자동으로 정해요. 다른 값을 바꾸면 불량 사진을 계속 잡도록 이 값들도 따라 움직여요. 직접 정하려면 맨 위의 체크를 끄세요. 자동으로 정해진 값에서 시작해요.
+  **Automatic or by hand.** At first, contrast and normal level come from your photos. When you change something else they move along, so that your defective photos stay rejected. To set them yourself, clear the box at the top. You start from the automatic values.
+- **제품별 저장.** 이름을 쓰고 `Create`를 누르면 지금 값을 복사한 새 제품이 생겨요. 바꾼 값은 바로 저장돼요.
+  **One set per product.** Type a name and press `Create` for a new product with a copy of the present values. Changes are saved at once.
+- **해볼 만한 실험.** `Sample coating photos`에서 체크를 끄고 `Spot`을 11, `Line`을 5.5로 낮춰보세요. 가르친 정상 사진에 과검이 생겨요. `Area`를 10으로 올리면 사라져요. 처음 값으로 되돌린 뒤 `Area`를 30으로 올리면 이번에는 미검이 생겨요.
+  **Try this.** With `Sample coating photos`, clear the box and lower `Spot` to 11 and `Line` to 5.5. A good teaching photo becomes overkill. Raise `Area` to 10 and it is gone. Go back to the first values and raise `Area` to 30: now a defect escapes.
+- 값은 가르친 사진을 보면서 정하고, 시험 사진 결과는 마지막에 확인만 하세요. 시험 사진을 보면서 값을 맞추면 숫자가 실제보다 좋아 보여요.
+  Tune by the teaching photos, and look at the test photos only at the end. Tuning by the test photos makes the numbers look better than they are.

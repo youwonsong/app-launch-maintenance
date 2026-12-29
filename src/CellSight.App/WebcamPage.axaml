@@ -1,6 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CellSight.Presentation"
+             xmlns:data="using:CellSight.Core.Data"
+             xmlns:line="using:CellSight.Core.Line"
              xmlns:c="using:CellSight.App.Controls"
              x:Class="CellSight.App.WebcamPage"
              x:DataType="vm:WebcamViewModel">
@@ -13,8 +15,8 @@
                      Text="{Binding VerdictText}" />
           <TextBlock Classes="muted" Text="{Binding DetailText}" />
         </StackPanel>
-        <c:SheetView Image="{Binding Latest.Image}" Map="{Binding Latest.Judgement.Analysis.Map}" Findings="{Binding Findings}"
-                     Threshold="{Binding Latest.Threshold}" ShowHeatMap="True" ClipToBounds="True"
+        <c:SheetView Image="{Binding Latest.Image}" Map="{Binding Latest.Judgement.Analysis.Map}" Findings="{Binding Findings}" Area="{Binding Latest.Area}"
+                     Threshold="{x:Static line:ProductInspector.Threshold}" ShowHeatMap="True" ClipToBounds="True"
                      RenderOptions.BitmapInterpolationMode="HighQuality" />
       </DockPanel>
     </Border>
@@ -39,7 +41,12 @@
         </StackPanel>
         <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
 
-        <TextBlock Classes="title" Margin="0,12,0,0" Text="2. Save photos" />
+        <TextBlock Classes="title" Margin="0,12,0,0" Text="2. Product and photos" />
+        <ComboBox ItemsSource="{Binding Products.Products}" SelectedItem="{Binding Products.SelectedProduct}" HorizontalAlignment="Stretch">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="data:Product"><TextBlock Text="{Binding Name}" /></DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
         <TextBlock Classes="muted" Text="Move or change the sheet before every photo." />
         <CheckBox Content="Use for testing, not for teaching" IsChecked="{Binding SaveAsTest}" />
         <StackPanel Orientation="Horizontal" Spacing="8">
@@ -47,12 +54,13 @@
           <Button Content="Save as defective" Command="{Binding SaveDefectCommand}" />
         </StackPanel>
         <Button Content="Remove last photo" Command="{Binding RemoveLastCommand}" />
+        <TextBlock Text="{Binding Products.Status}" TextWrapping="Wrap" />
 
         <TextBlock Classes="title" Margin="0,12,0,0" Text="3. Result" />
-        <TextBlock Text="Teaching photos, which set the threshold" FontWeight="SemiBold" />
-        <TextBlock Text="{Binding TeachingText}" />
+        <TextBlock Text="Teaching photos, which set the limits" FontWeight="SemiBold" />
+        <TextBlock Text="{Binding Products.TeachingText}" />
         <TextBlock Text="Test photos, the number to trust" FontWeight="SemiBold" Margin="0,8,0,0" />
-        <TextBlock Text="{Binding TestText}" />
+        <TextBlock Text="{Binding Products.TestText}" />
       </StackPanel>
     </Border>
   </Grid>

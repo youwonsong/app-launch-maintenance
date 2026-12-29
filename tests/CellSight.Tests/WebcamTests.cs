@@ -1,4 +1,4 @@
-using CellSight.Core.Evaluation;
+using CellSight.Core.Data;
 using CellSight.Core.Inspection;
 using CellSight.Core.Line;
 using CellSight.Presentation;
@@ -12,80 +12,14 @@ public sealed class WebcamTests : IDisposable
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
-    /// <summary>Black paper with some grain; a hole lets the light behind it through.</summary>
-    private static GrayImage Paper(int seed, bool hole = false, double light = 1)
+    private async Task<ProductsViewModel> Products(bool taught)
     {
-        var random = new Random(seed);
-        var pixels = new byte[Webcam.Width * Webcam.Height];
-        for (var i = 0; i < pixels.Length; i++)
-            pixels[i] = (byte)(light * (50 + random.Next(-3, 4)));
-        var (left, top) = (random.Next(30, 340), random.Next(30, 210));
-        for (var y = top; hole && y < top + 4; y++)
-            for (var x = left; x < left + 4; x++)
-                pixels[y * Webcam.Width + x] = 150;
-        return new GrayImage(Webcam.Width, Webcam.Height, pixels);
-    }
-
-    private TaughtPhotos Taught()
-    {
-        var photos = new TaughtPhotos(_folder);
-        for (var i = 0; i < TaughtPhotos.MinimumPerKind; i++)
-        {
-            Assert.Null(photos.Teaching);
-            photos.Add(Paper(i), defective: false, test: false);
-            photos.Add(Paper(100 + i, hole: true), defective: true, test: false);
-        }
-        return photos;
-    }
-
-    [Fact]
-    public void Own_photos_teach_a_threshold_that_separates_new_ones()
-    {
-        var photos = Taught();
-        var threshold = photos.Teaching!.Threshold;
-        photos.Add(Paper(500), defective: false, test: true);
-        photos.Add(Paper(501, hole: true), defective: true, test: true);
-        Assert.Equal((0, 1, 0, 1), photos.Errors(test: true) is { } e ? (e.Escapes, e.Defective, e.Overkill, e.Good) : default);
-        Assert.Equal(threshold, photos.Teaching.Threshold); // test photos must not move it
-    }
-
-    [Fact]
-    public void A_defect_fainter_than_the_taught_ones_is_still_rejected()
-    {
-        var photos = Taught();
-        var faint = Paper(600, hole: true);
-        var softened = Array.ConvertAll(faint.Pixels, p => p > 100 ? (byte)(p - 30) : p);
-        var score = photos.Inspector.Analyze(new GrayImage(faint.Width, faint.Height, softened)).Score;
-        Assert.True(score >= photos.Teaching!.Threshold);
-    }
-
-    [Fact]
-    public void Photos_are_still_there_after_a_restart()
-    {
-        var before = Taught();
-        var after = new TaughtPhotos(_folder);
-        Assert.Equal(before.Teaching, after.Teaching);
-        Assert.False(after.CanRemoveLast);
-    }
-
-    [Fact]
-    public void Removing_the_last_photo_takes_back_its_teaching()
-    {
-        var photos = Taught();
-        photos.RemoveLast();
-        Assert.Null(photos.Teaching);
-        Assert.Equal(2 * TaughtPhotos.MinimumPerKind - 1, Directory.GetFiles(_folder, "*.png", SearchOption.AllDirectories).Length);
-    }
-
-    [Theory]
-    [InlineData(1.0, Verdict.Pass)]
-    [InlineData(0.6, Verdict.CheckCamera)]
-    [InlineData(4.0, Verdict.CheckCamera)] // a white table: the sheet is missing
-    public void A_picture_far_from_the_taught_light_is_never_a_pass(double light, Verdict expected)
-    {
-        var photos = Taught();
-        var teaching = photos.Teaching!;
-        Assert.Equal(expected, Judgement.Of(Paper(900, light: light), teaching.Health, photos.Inspector, teaching.Threshold).Verdict);
+        var library = new ProductLibrary(_folder, TestSheets.PhotoSamples);
+        if (taught)
+            Paper.Teach(library.Products.Single(p => p.Name == ProductLibrary.FirstProduct));
+        var products = new ProductsViewModel(library, TestSheets.Silent);
+        await products.Studying;
+        return products;
     }
 
     /// <summary>OpenCV reads a video file through the same class as a camera, so the real code runs.</summary>
@@ -113,7 +47,7 @@ public sealed class WebcamTests : IDisposable
     public void Each_sheet_is_inspected_once_when_it_stops()
     {
         var trigger = new StillnessTrigger();
-        var (first, second) = (Paper(1, hole: true), Paper(2, hole: true));
+        var (first, second) = (Paper.Picture(1, hole: true), Paper.Picture(2, hole: true));
         List<SheetState> States(GrayImage image, int count) => Enumerable.Range(0, count).Select(_ => trigger.Next(image)).ToList();
 
         Assert.Single(States(first, 10), SheetState.JustStopped);
@@ -121,14 +55,14 @@ public sealed class WebcamTests : IDisposable
         Assert.Single(States(second, 10), SheetState.JustStopped);
 
         for (var i = 0; i < 10; i++) // a hand that keeps moving
-            Assert.Equal(SheetState.Moving, trigger.Next(Paper(10 + i, hole: true)));
+            Assert.Equal(SheetState.Moving, trigger.Next(Paper.Picture(10 + i, hole: true)));
     }
 
     [Fact]
     public void Sensor_noise_does_not_count_as_movement()
     {
         var trigger = new StillnessTrigger();
-        var states = Enumerable.Range(0, 10).Select(i => trigger.Next(Paper(i))).ToList();
+        var states = Enumerable.Range(0, 10).Select(i => trigger.Next(Paper.Picture(i))).ToList();
         Assert.Single(states, SheetState.JustStopped);
         Assert.Equal(SheetState.AlreadyInspected, states[^1]);
     }
@@ -138,7 +72,7 @@ public sealed class WebcamTests : IDisposable
         public volatile bool Broken;
         public volatile bool Hole;
         public volatile bool Disposed;
-        public Frame Capture() => Broken ? throw new CameraException("unplugged") : new Frame(Paper(7, Hole), null);
+        public Frame Capture() => Broken ? throw new CameraException("unplugged") : new Frame(Paper.Picture(7, Hole), null);
         public LockResult LockLightAndFocus() => new(true, false);
         public void Dispose() => Disposed = true;
     }
@@ -149,7 +83,7 @@ public sealed class WebcamTests : IDisposable
     public async Task Page_judges_live_and_clears_the_verdict_when_the_camera_breaks()
     {
         var camera = new FakeWebcam();
-        using var page = new WebcamViewModel(Taught(), _ => camera, TestSheets.Silent);
+        using var page = new WebcamViewModel(await Products(taught: true), _ => camera, TestSheets.Silent);
         await page.ToggleCameraCommand.ExecuteAsync(null);
         await Until.True(() => page.VerdictText.Contains("PASS"));
         page.LockCommand.Execute(null);
@@ -159,6 +93,11 @@ public sealed class WebcamTests : IDisposable
         await Until.True(() => page.VerdictText.Contains("REJECT"));
         // The line filter may add specks around the hole, so only the worst finding is certain to be the hole.
         Assert.InRange(page.Findings[0].Area, 16, 40);
+
+        // A changed parameter judges the sheet that is still lying there again.
+        page.Products.IsAutomatic = false; // automatic limits would follow, to keep the taught defects rejected
+        page.Products.Groups.SelectMany(g => g.Parameters).Single(p => p.Name == "Area").Value = 5000;
+        await Until.True(() => page.VerdictText.Contains("PASS"));
 
         camera.Broken = true;
         await Until.True(() => page.VerdictText == "Camera is off");
@@ -171,13 +110,14 @@ public sealed class WebcamTests : IDisposable
     [Fact]
     public async Task Page_says_not_taught_until_there_are_enough_photos()
     {
-        using var page = new WebcamViewModel(new TaughtPhotos(_folder), _ => new FakeWebcam(), TestSheets.Silent);
+        using var page = new WebcamViewModel(await Products(taught: false), _ => new FakeWebcam(), TestSheets.Silent);
         await page.ToggleCameraCommand.ExecuteAsync(null);
         await Until.True(() => page.VerdictText == "NOT TAUGHT YET");
         Assert.True(page.SaveGoodCommand.CanExecute(null));
         page.SaveGoodCommand.Execute(null);
+        await page.Products.Studying;
         Assert.False(page.SaveGoodCommand.CanExecute(null)); // the same picture again would teach nothing
-        Assert.StartsWith("1 good, 0 defective", page.TeachingText);
+        Assert.StartsWith("1 good, 0 defective", page.Products.TeachingText);
         await page.StopAsync();
     }
 }

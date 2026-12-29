@@ -1,4 +1,3 @@
-using CellSight.Core.Evaluation;
 using CellSight.Core.Inspection;
 using CellSight.Core.Line;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -9,20 +8,19 @@ namespace CellSight.Presentation;
 
 /// <param name="IsMoving">The sheet is still being moved, so the picture is only shown and not judged.</param>
 /// <param name="Judgement">Null when moving, and while there are too few photos to judge with.</param>
-public sealed record LivePicture(GrayImage Image, bool IsMoving, Judgement? Judgement, double Threshold);
+public sealed record LivePicture(GrayImage Image, bool IsMoving, Judgement? Judgement, IReadOnlyList<Finding> Findings, PixelArea? Area);
 
 /// <summary>
 /// The page for a real webcam. The camera runs all the time; when a sheet lies still it is judged once, and
-/// that picture stays until something moves. Good and defective pictures can be saved to teach the threshold.
+/// that picture stays until something moves. Good and defective pictures can be saved with the product.
 /// </summary>
-public sealed partial class WebcamViewModel(TaughtPhotos photos, Func<int, IWebcam> openCamera, ILogger log)
+public sealed partial class WebcamViewModel(ProductsViewModel products, Func<int, IWebcam> openCamera, ILogger log)
     : ObservableObject, IDisposable
 {
     private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(50);
 
     private CancellationTokenSource? _stop;
     private Task _running = Task.CompletedTask;
-    private volatile Teaching? _teaching = photos.Teaching;
     private volatile bool _lockRequested;
     private volatile bool _inspectionRequested;
     private GrayImage? _saved;
@@ -50,8 +48,7 @@ public sealed partial class WebcamViewModel(TaughtPhotos photos, Func<int, IWebc
     // A picture can be saved once; two copies of the same photo would teach nothing.
     private bool CanSave => Latest is { IsMoving: false } && Latest.Image != _saved;
 
-    public string TeachingText => Describe(test: false);
-    public string TestText => Describe(test: true);
+    public ProductsViewModel Products { get; } = products;
 
     [RelayCommand]
     private async Task ToggleCamera()
@@ -97,6 +94,8 @@ public sealed partial class WebcamViewModel(TaughtPhotos photos, Func<int, IWebc
     {
         using var camera = openCamera(number);
         var trigger = new StillnessTrigger();
+        GrayImage? inspected = null;
+        ProductInspector? usedInspector = null;
         while (true)
         {
             // Only this task may touch the camera, so the button merely leaves a request.
@@ -107,21 +106,30 @@ public sealed partial class WebcamViewModel(TaughtPhotos photos, Func<int, IWebc
             }
             var image = camera.Capture().Image;
             var state = trigger.Next(image);
+            var inspector = Products.Inspector;
             if (_inspectionRequested || state == SheetState.JustStopped)
             {
                 _inspectionRequested = false;
-                pictures.Report(Inspect(image));
+                inspected = image;
+                pictures.Report(Inspect(image, usedInspector = inspector));
             }
             else if (state == SheetState.Moving)
-                pictures.Report(new LivePicture(image, IsMoving: true, null, 0));
+            {
+                inspected = null;
+                pictures.Report(new LivePicture(image, IsMoving: true, null, [], inspector?.Parameters.AreaIn(image)));
+            }
+            else if (inspected is not null && inspector != usedInspector)
+                pictures.Report(Inspect(inspected, usedInspector = inspector)); // a parameter has changed
             await Task.Delay(Pause, stop);
         }
     }
 
-    private LivePicture Inspect(GrayImage image) => _teaching is { } teaching
-        ? new LivePicture(image, false,
-            Judgement.Of(image, teaching.Health, photos.Inspector, teaching.Threshold), teaching.Threshold)
-        : new LivePicture(image, false, null, 0);
+    private static LivePicture Inspect(GrayImage image, ProductInspector? inspector)
+    {
+        var judgement = inspector?.Judge(image);
+        return new LivePicture(image, false, judgement, judgement is null ? [] : inspector!.Findings(judgement),
+            inspector?.Parameters.AreaIn(image));
+    }
 
     private void Show(LivePicture picture)
     {
@@ -131,24 +139,11 @@ public sealed partial class WebcamViewModel(TaughtPhotos photos, Func<int, IWebc
         var judgement = picture.Judgement;
         IsRejected = judgement?.Verdict == Verdict.Reject;
         NeedsCameraCheck = picture.IsMoving || judgement is null or { Verdict: Verdict.CheckCamera };
-        Findings = IsRejected && judgement?.Analysis is { } analysis
-            ? FindingExtractor.Extract(analysis.Map, picture.Threshold)
-            : [];
-        VerdictText = judgement?.Verdict switch
-        {
-            null when picture.IsMoving => "… MOVING",
-            null => "NOT TAUGHT YET",
-            Verdict.Pass => "✓ PASS",
-            Verdict.Reject => "✕ REJECT",
-            _ => "⚠ CHECK CAMERA",
-        };
-        DetailText = judgement switch
-        {
-            null when picture.IsMoving => "Hold the sheet still. It is inspected when it stops.",
-            null => $"Save at least {TaughtPhotos.MinimumPerKind} good and {TaughtPhotos.MinimumPerKind} defective teaching photos.",
-            { Analysis: { } a } => $"Score {a.Score:F2}, threshold {picture.Threshold:F2}",
-            _ => string.Join(", ", judgement.Health.Problems),
-        };
+        Findings = picture.Findings;
+        VerdictText = picture.IsMoving ? "… MOVING" : ProductsViewModel.Verdict(judgement);
+        DetailText = picture.IsMoving
+            ? "Hold the sheet still. It is inspected when it stops."
+            : ProductsViewModel.Detail(judgement, picture.Findings);
     }
 
     private void Show(LockResult result) => Status =
@@ -168,46 +163,25 @@ public sealed partial class WebcamViewModel(TaughtPhotos photos, Func<int, IWebc
     [RelayCommand(CanExecute = nameof(CanSave))]
     private void SaveDefect() => Save(defective: true);
 
-    private void Save(bool defective) => ChangePhotos(() =>
+    private void Save(bool defective)
     {
-        photos.Add(Latest!.Image, defective, SaveAsTest);
-        _saved = Latest.Image;
-    });
-
-    [RelayCommand(CanExecute = nameof(CanRemoveLast))]
-    private void RemoveLast() => ChangePhotos(() =>
-    {
-        photos.RemoveLast();
-        _saved = null; // so that it can be saved again under the right label
-    });
-
-    private bool CanRemoveLast => photos.CanRemoveLast;
-
-    private void ChangePhotos(Action change)
-    {
-        try
-        {
-            change();
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            log.Error(e, "The webcam photos could not be changed");
-            Status = $"⚠ {e.Message}";
-        }
-        _teaching = photos.Teaching;
-        OnPropertyChanged(nameof(TeachingText));
-        OnPropertyChanged(nameof(TestText));
-        RemoveLastCommand.NotifyCanExecuteChanged();
-        SaveGoodCommand.NotifyCanExecuteChanged();
-        SaveDefectCommand.NotifyCanExecuteChanged();
+        if (Products.Add(Latest!.Image, defective, SaveAsTest))
+            _saved = Latest.Image;
+        NotifySaveCommands();
     }
 
-    private string Describe(bool test)
+    [RelayCommand]
+    private void RemoveLast()
     {
-        var text = $"{photos.Count(test, defective: false)} good, {photos.Count(test, defective: true)} defective";
-        return photos.Errors(test) is { } errors
-            ? $"{text}\n{errors.Escapes} of {errors.Defective} defective would pass\n{errors.Overkill} of {errors.Good} good would be rejected"
-            : text;
+        if (Products.RemoveLast())
+            _saved = null; // so that it can be saved again under the right label
+        NotifySaveCommands();
+    }
+
+    private void NotifySaveCommands()
+    {
+        SaveGoodCommand.NotifyCanExecuteChanged();
+        SaveDefectCommand.NotifyCanExecuteChanged();
     }
 
     public async Task StopAsync()

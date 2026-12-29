@@ -22,8 +22,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _stop;
     private Task _running = Task.CompletedTask;
 
-    private MainViewModel(WebcamViewModel webcam, ILogger log) => (Webcam, _log) = (webcam, log);
+    private MainViewModel(ProductsViewModel products, ILogger log)
+    {
+        (Products, _log) = (products, log);
+        Webcam = new WebcamViewModel(products, number => new Webcam(number), log);
+    }
 
+    public ProductsViewModel Products { get; }
     public WebcamViewModel Webcam { get; }
 
     public List<StationViewModel> Stations { get; } = [];
@@ -34,12 +39,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _lineError = "";
 
     /// <param name="assets">Holds models/ and data/, laid out as in the repository.</param>
-    /// <param name="webcamPhotos">Folder for the user's own photos. Created when it is missing.</param>
+    /// <param name="products">Folder for the user's products and photos. Created when it is missing.</param>
     public static async Task<MainViewModel> CreateAsync(
-        string assets, string webcamPhotos, ResultStore store, ILogger log, Random random)
+        string assets, string products, ResultStore store, ILogger log, Random random)
     {
-        var photos = await Task.Run(() => new TaughtPhotos(webcamPhotos));
-        var main = new MainViewModel(new WebcamViewModel(photos, number => new Webcam(number), log), log);
+        var library = await Task.Run(() => new ProductLibrary(products, Path.Combine(assets, "data", "coated_surface", "samples")));
+        var main = new MainViewModel(new ProductsViewModel(library, log), log);
+        await main.Products.Studying;
         for (var i = 0; i < Recipe.All.Count; i++)
         {
             var (recipe, station) = (Recipe.All[i], i);

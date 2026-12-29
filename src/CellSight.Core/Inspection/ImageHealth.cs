@@ -87,7 +87,7 @@ public static class ImageHealthCheck
     /// </summary>
     private static ImageHealth MeasureCoatingOnly(GrayImage image, HealthLimits limits)
     {
-        var light = Statistics.Median(image.Pixels.Select(p => (double)p)) / limits.ReferenceLevel;
+        var light = image.MedianLevel() / limits.ReferenceLevel;
         var white = image.Pixels.Count(p => p >= WhiteLevel) / (double)image.Pixels.Length;
         string[] problems =
             light < 1 - limits.LevelTolerance ? [$"light level {1 - light:P0} too low"]

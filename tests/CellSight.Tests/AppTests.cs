@@ -123,6 +123,11 @@ public sealed class AppTests : IDisposable
         Keep("threshold.png");
         tabs.SelectedIndex = 2;
         Keep("webcam.png");
+        main.Products.SelectedProduct = main.Products.Products.Single(p => p.Name == ProductLibrary.SampleProduct);
+        await main.Products.Studying;
+        main.Products.SelectedPhoto = main.Products.Photos.First(p => p.Verdict == "Reject");
+        tabs.SelectedIndex = 3;
+        Keep("parameters.png");
         window.Close();
 
         void Keep(string file)

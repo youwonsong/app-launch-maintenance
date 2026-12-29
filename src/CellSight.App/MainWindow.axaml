@@ -83,6 +83,10 @@
       <TabItem Header="Webcam">
         <app:WebcamPage DataContext="{Binding Webcam}" />
       </TabItem>
+
+      <TabItem Header="Parameters">
+        <app:ParameterPage DataContext="{Binding Products}" />
+      </TabItem>
     </TabControl>
   </Panel>
 </Window>

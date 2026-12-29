@@ -39,7 +39,7 @@ public sealed class RuleInspector(RuleLimits? limits = null) : IInspector
         if (!_limits.HasFoilEdges)
         {
             var surface = new float[image.Width * image.Height];
-            var level = Statistics.Median(image.Pixels.Select(p => (double)p));
+            var level = (double)image.MedianLevel();
             ScoreSurface(image, Enumerable.Repeat(level, image.Width).ToArray(), 0, image.Height - 1, surface);
             return new Analysis(surface.Max(), new ScoreMap(image.Width, image.Height, surface));
         }

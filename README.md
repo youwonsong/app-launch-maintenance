@@ -69,7 +69,12 @@ validation set to let through at most 1% of defects, then frozen and measured on
 
 The *Webcam* page inspects real sheets, such as black paper with pinholes and scratches. The camera runs all
 the time. When a sheet lies still it is judged once, and the result stays until something moves. Photos you
-save as good or defective set the threshold; separate test photos measure it.
+save as good or defective set the limits; separate test photos measure them.
+
+![The parameters page: a photo, its result, and contrast, gray value, size, area and light limits](docs/parameters.png)
+
+On the *Parameters* page every change is tried at once on all saved photos and saved with the product. It
+comes with public sample photos, so it works without a webcam.
 Step by step, in Korean and English: [`docs/webcam.md`](docs/webcam.md).
 
 ## Run it

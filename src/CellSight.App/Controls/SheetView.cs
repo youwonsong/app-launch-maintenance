@@ -17,9 +17,11 @@ public sealed class SheetView : Control
     public static readonly StyledProperty<bool> ShowHeatMapProperty = AvaloniaProperty.Register<SheetView, bool>(nameof(ShowHeatMap));
     public static readonly StyledProperty<IReadOnlyList<Finding>?> FindingsProperty = AvaloniaProperty.Register<SheetView, IReadOnlyList<Finding>?>(nameof(Findings));
 
+    public static readonly StyledProperty<PixelArea?> AreaProperty = AvaloniaProperty.Register<SheetView, PixelArea?>(nameof(Area));
+
     private Bitmap? _bitmap;
 
-    static SheetView() => AffectsRender<SheetView>(ImageProperty, MapProperty, ThresholdProperty, ShowHeatMapProperty, FindingsProperty);
+    static SheetView() => AffectsRender<SheetView>(ImageProperty, MapProperty, ThresholdProperty, ShowHeatMapProperty, FindingsProperty, AreaProperty);
 
     public GrayImage? Image { get => GetValue(ImageProperty); set => SetValue(ImageProperty, value); }
     public ScoreMap? Map { get => GetValue(MapProperty); set => SetValue(MapProperty, value); }
@@ -27,10 +29,13 @@ public sealed class SheetView : Control
     public bool ShowHeatMap { get => GetValue(ShowHeatMapProperty); set => SetValue(ShowHeatMapProperty, value); }
     public IReadOnlyList<Finding>? Findings { get => GetValue(FindingsProperty); set => SetValue(FindingsProperty, value); }
 
+    /// <summary>The inspected part of the picture. A frame is drawn when it is not the whole picture.</summary>
+    public PixelArea? Area { get => GetValue(AreaProperty); set => SetValue(AreaProperty, value); }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property != FindingsProperty && change.Property != BoundsProperty)
+        if (change.Property != FindingsProperty && change.Property != AreaProperty && change.Property != BoundsProperty)
             _bitmap = null; // rebuilt on the next render
     }
 
@@ -44,6 +49,10 @@ public sealed class SheetView : Control
         var size = new Size(image.Width * scale, image.Height * scale);
         var origin = new Point((Bounds.Width - size.Width) / 2, (Bounds.Height - size.Height) / 2);
         context.DrawImage(_bitmap, new Rect(origin, size));
+
+        if (Area is { } area && (area.Width < image.Width || area.Height < image.Height))
+            context.DrawRectangle(null, new Pen(Palette.Overkill, 1.5, DashStyle.Dash), new Rect(
+                origin.X + area.X * scale, origin.Y + area.Y * scale, area.Width * scale, area.Height * scale));
 
         var pen = new Pen(Palette.Alarm, 2);
         foreach (var f in Findings ?? [])
