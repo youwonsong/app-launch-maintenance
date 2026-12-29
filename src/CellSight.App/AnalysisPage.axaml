@@ -1,0 +1,75 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CellSight.Presentation"
+             xmlns:c="using:CellSight.App.Controls"
+             x:Class="CellSight.App.AnalysisPage"
+             x:DataType="vm:AnalysisViewModel">
+  <Grid ColumnDefinitions="230,*,400" ColumnSpacing="16">
+
+    <Border Classes="card" Padding="8,16">
+      <DockPanel>
+        <TextBlock Classes="title" DockPanel.Dock="Top" Margin="8,0,0,8" Text="Sample sheets" />
+        <ListBox ItemsSource="{Binding Samples}" SelectedItem="{Binding SelectedSample}" Background="Transparent">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:SampleViewModel">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding Truth}" />
+                <TextBlock Grid.Column="1" Text="{Binding Verdict}" Classes.wrong="{Binding IsWrong}" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Border>
+
+    <Border Classes="card" Grid.Column="1">
+        <DockPanel>
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+            <StackPanel Spacing="2">
+              <TextBlock Classes="decision" Classes.rejected="{Binding IsRejected}"
+                         Classes.camera="{Binding NeedsCameraCheck}" Text="{Binding DecisionText}" />
+              <TextBlock Classes="muted" Text="{Binding ScoreText}" />
+            </StackPanel>
+            <CheckBox Grid.Column="1" Content="Show heat map" IsChecked="{Binding ShowHeatMap}" VerticalAlignment="Top" />
+          </Grid>
+          <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" Spacing="4">
+            <TextBlock Text="{Binding WidthText, StringFormat='Coating width: {0}'}" />
+            <TextBlock Text="{Binding HealthText, StringFormat='Camera and light: {0}'}" TextWrapping="Wrap" />
+          </StackPanel>
+          <c:SheetView Image="{Binding SelectedSample.Image}" Map="{Binding CurrentMap}" Findings="{Binding Findings}"
+                       Threshold="{Binding Threshold}" ShowHeatMap="{Binding ShowHeatMap}" ClipToBounds="True"
+                       RenderOptions.BitmapInterpolationMode="HighQuality" />
+        </DockPanel>
+    </Border>
+
+    <Border Classes="card" Grid.Column="2">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Spacing="8">
+          <TextBlock Classes="title" Text="Inspection method" />
+          <ComboBox ItemsSource="{Binding Inspectors}" SelectedItem="{Binding SelectedInspector}" HorizontalAlignment="Stretch"
+                    DisplayMemberBinding="{Binding Name}" />
+          <TextBlock Classes="title" Margin="0,12,0,0" Text="Reject threshold" />
+          <Slider Minimum="0" Maximum="{Binding MaximumThreshold}" Value="{Binding Threshold}" />
+          <TextBlock Classes="muted" Text="{Binding RecommendationText}" />
+          <Button Content="Use recommended" Command="{Binding UseRecommendedThresholdCommand}" />
+
+          <TextBlock Classes="title" Margin="0,12,0,0" Text="Errors on the test set" />
+          <ComboBox ItemsSource="{Binding TestSets}" SelectedItem="{Binding SelectedTestSet}" HorizontalAlignment="Stretch"
+                    DisplayMemberBinding="{Binding Title}" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Ellipse Width="10" Height="10" Fill="#e76624" />
+            <TextBlock Text="{Binding EscapeText, StringFormat='Escapes  {0}'}" FontSize="13" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Ellipse Width="10" Height="10" Fill="#338ced" />
+            <TextBlock Text="{Binding OverkillText, StringFormat='Overkill  {0}'}" FontSize="13" />
+          </StackPanel>
+        </StackPanel>
+        <TextBlock DockPanel.Dock="Bottom" Classes="muted" Margin="0,8,0,0"
+                   Text="Rates above 20% leave the top of the chart." />
+        <c:CurveChart Margin="0,12,0,0" MaxHeight="300" VerticalAlignment="Stretch" Curve="{Binding Curve}" Threshold="{Binding Threshold}"
+                      MaximumThreshold="{Binding MaximumThreshold}" />
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

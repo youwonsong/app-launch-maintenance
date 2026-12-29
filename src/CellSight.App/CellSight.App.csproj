@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <ProjectReference Include="..\CellSight.Presentation\CellSight.Presentation.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="..\..\models\*" LinkBase="assets\models" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\data\*\samples\**" Link="assets\data\$([System.IO.Path]::GetRelativePath('$(MSBuildProjectDirectory)\..\..\data', '%(FullPath)'))" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

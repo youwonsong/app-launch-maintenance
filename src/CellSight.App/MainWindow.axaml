@@ -1,0 +1,92 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:CellSight.Presentation"
+        xmlns:app="using:CellSight.App"
+        x:Class="CellSight.App.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="CellSight"
+        Width="1320" Height="900" MinWidth="1080" MinHeight="760"
+        Background="#111111">
+  <Window.Styles>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="#191919" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="16" />
+    </Style>
+    <Style Selector="TextBlock.title">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Foreground" Value="#9c9c9c" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.wrong">
+      <Setter Property="Foreground" Value="#eb6263" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.decision">
+      <Setter Property="FontSize" Value="24" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Foreground" Value="#0aac23" />
+    </Style>
+    <Style Selector="TextBlock.decision.rejected">
+      <Setter Property="Foreground" Value="#eb6263" />
+    </Style>
+    <Style Selector="TextBlock.decision.camera">
+      <Setter Property="Foreground" Value="#d28e05" />
+    </Style>
+  </Window.Styles>
+
+  <Panel>
+    <TextBlock x:Name="Status" Text="Loading models and sample sheets…" HorizontalAlignment="Center" VerticalAlignment="Center"
+               IsVisible="{Binding $parent[Window].DataContext, Converter={x:Static ObjectConverters.IsNull}}" />
+
+    <TabControl Margin="16" IsVisible="{Binding $parent[Window].DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <TabItem Header="Line">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="0,8,0,12">
+            <Button Command="{Binding ToggleLineCommand}">
+              <Panel>
+                <TextBlock Text="Start the line" IsVisible="{Binding !IsRunning}" />
+                <TextBlock Text="Stop the line" IsVisible="{Binding IsRunning}" />
+              </Panel>
+            </Button>
+            <TextBlock Classes="muted" VerticalAlignment="Center"
+                       Text="Virtual cameras and a virtual PLC over Modbus TCP. Coater and roll press pictures are synthetic; the photos are CoatingVision, CC BY 4.0." />
+            <TextBlock Text="{Binding LineError}" Foreground="#eb6263" VerticalAlignment="Center" />
+          </StackPanel>
+          <ItemsControl ItemsSource="{Binding Stations}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <UniformGrid Rows="1" ColumnSpacing="16" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:StationViewModel">
+                <app:StationCard />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </DockPanel>
+      </TabItem>
+
+      <TabItem Header="Threshold study">
+        <DockPanel>
+          <ComboBox DockPanel.Dock="Top" Margin="0,8,0,12" Width="230" ItemsSource="{Binding Analyses}"
+                    SelectedItem="{Binding SelectedAnalysis}" DisplayMemberBinding="{Binding Recipe.Name}" />
+          <app:AnalysisPage DataContext="{Binding SelectedAnalysis}" />
+        </DockPanel>
+      </TabItem>
+
+      <TabItem Header="Webcam">
+        <app:WebcamPage DataContext="{Binding Webcam}" />
+      </TabItem>
+
+      <TabItem Header="Parameters">
+        <app:ParameterPage DataContext="{Binding Products}" />
+      </TabItem>
+    </TabControl>
+  </Panel>
+</Window>

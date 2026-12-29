@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CellSight.Presentation"
+             xmlns:c="using:CellSight.App.Controls"
+             x:Class="CellSight.App.StationCard"
+             x:DataType="vm:StationViewModel">
+  <Border Classes="card">
+    <Grid RowDefinitions="Auto,*,Auto,190" RowSpacing="10">
+      <StackPanel Spacing="6">
+        <StackPanel Spacing="2">
+          <TextBlock Classes="title" Text="{Binding Name}" />
+          <TextBlock Classes="decision" Classes.rejected="{Binding IsRejected}" Classes.camera="{Binding NeedsCameraCheck}"
+                     Text="{Binding VerdictText}" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <CheckBox Content="More defects" IsChecked="{Binding MoreDefects}" />
+          <CheckBox Content="Dim light" IsChecked="{Binding DimLight}" />
+          <CheckBox Content="Unplug camera" IsChecked="{Binding CameraUnplugged}" />
+        </StackPanel>
+      </StackPanel>
+
+      <Panel Grid.Row="1">
+        <TextBlock Classes="muted" Text="No image" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        <c:SheetView Image="{Binding Latest.Frame.Image}" Map="{Binding Latest.Judgement.Analysis.Map}" Findings="{Binding Findings}"
+                     Threshold="{Binding Latest.Threshold}" ShowHeatMap="True" ClipToBounds="True"
+                     RenderOptions.BitmapInterpolationMode="HighQuality" />
+      </Panel>
+
+      <StackPanel Grid.Row="2" Spacing="3">
+        <TextBlock Text="{Binding CountText}" />
+        <TextBlock Text="{Binding GateText}" />
+        <TextBlock Classes="muted" Text="{Binding TruthText}" />
+        <TextBlock Classes="muted" Text="{Binding TimeText}" />
+        <TextBlock Text="{Binding AlarmText}" Foreground="#eb6263" TextWrapping="Wrap" MinHeight="20" />
+      </StackPanel>
+
+      <c:RateChart Grid.Row="3" Points="{Binding Rates}" Baseline="{Binding Baseline}" UpperLimit="{Binding UpperLimit}" />
+    </Grid>
+  </Border>
+</UserControl>

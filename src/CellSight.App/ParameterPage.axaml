@@ -1,0 +1,100 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CellSight.Presentation"
+             xmlns:data="using:CellSight.Core.Data"
+             xmlns:line="using:CellSight.Core.Line"
+             xmlns:c="using:CellSight.App.Controls"
+             x:Class="CellSight.App.ParameterPage"
+             x:DataType="vm:ProductsViewModel">
+  <Grid ColumnDefinitions="270,*,380" ColumnSpacing="16" Margin="0,8,0,0">
+
+    <Border Classes="card">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Spacing="8">
+          <TextBlock Classes="title" Text="Product" />
+          <ComboBox ItemsSource="{Binding Products}" SelectedItem="{Binding SelectedProduct}" HorizontalAlignment="Stretch">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="data:Product"><TextBlock Text="{Binding Name}" /></DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBox Text="{Binding NewName}" PlaceholderText="New product" />
+            <Button Grid.Column="1" Content="Create" Command="{Binding CreateProductCommand}" />
+          </Grid>
+          <TextBlock Classes="muted" Text="A new product starts with a copy of these parameters and without photos." />
+          <TextBlock Text="{Binding Status}" Foreground="#eb6263" TextWrapping="Wrap" />
+          <Panel>
+            <TextBlock Classes="title" Text="Photos" />
+            <TextBlock Classes="muted" Text="Updating…" HorizontalAlignment="Right" VerticalAlignment="Center" IsVisible="{Binding IsUpdating}" />
+          </Panel>
+        </StackPanel>
+        <ListBox ItemsSource="{Binding Photos}" SelectedItem="{Binding SelectedPhoto}" Background="Transparent">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:PhotoViewModel">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" Text="{Binding Verdict}" Classes.wrong="{Binding IsWrong}" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Border>
+
+    <Border Classes="card" Grid.Column="1">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,12">
+          <TextBlock Classes="decision" Classes.rejected="{Binding IsRejected}" Classes.camera="{Binding NeedsCameraCheck}"
+                     Text="{Binding VerdictText}" />
+          <TextBlock Classes="muted" Text="{Binding DetailText}" />
+        </StackPanel>
+        <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,*" ColumnSpacing="16" Margin="0,12,0,0" MinHeight="90">
+          <StackPanel>
+            <TextBlock Text="Teaching photos" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding TeachingText}" />
+          </StackPanel>
+          <StackPanel Grid.Column="1">
+            <TextBlock Text="Test photos, the number to trust" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding TestText}" />
+          </StackPanel>
+        </Grid>
+        <c:SheetView Image="{Binding SelectedPhoto.Photo.Image}" Map="{Binding SelectedPhoto.Judgement.Analysis.Map}"
+                     Findings="{Binding Findings}" Area="{Binding Area}" Threshold="{x:Static line:ProductInspector.Threshold}"
+                     ShowHeatMap="True" ClipToBounds="True" RenderOptions.BitmapInterpolationMode="HighQuality" />
+      </DockPanel>
+    </Border>
+
+    <Border Classes="card" Grid.Column="2" Padding="16,16,4,16">
+      <ScrollViewer>
+        <StackPanel Spacing="8" Margin="0,0,14,0">
+          <CheckBox Content="Take contrast and light level from my photos" IsChecked="{Binding IsAutomatic}" />
+          <TextBlock Classes="muted" Text="While this is on, these limits move along with every change, so that your defective photos stay rejected. Switch it off to set everything yourself." />
+          <ItemsControl ItemsSource="{Binding Groups}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ParameterGroup">
+                <StackPanel Spacing="4" Margin="0,0,0,12">
+                  <TextBlock Classes="title" Text="{Binding Title}" />
+                  <TextBlock Classes="muted" Text="{Binding Help}" />
+                  <ItemsControl ItemsSource="{Binding Parameters}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:ParameterViewModel">
+                        <Grid ColumnDefinitions="*,150,30" ColumnSpacing="8" Margin="0,2">
+                          <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                          <NumericUpDown Grid.Column="1" Minimum="{Binding Minimum}" Maximum="{Binding Maximum}" Increment="{Binding Step}"
+                                         Value="{Binding Value}" FormatString="0.#" IsEnabled="{Binding IsEnabled}" />
+                          <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Unit}" VerticalAlignment="Center" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button Content="Back to the defaults" Command="{Binding UseDefaultsCommand}" />
+          <TextBlock Classes="muted" Text="Changes are saved at once. They apply to the Webcam page. The line has its own, tested limits." />
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+  </Grid>
+</UserControl>
